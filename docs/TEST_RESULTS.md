@@ -17,8 +17,8 @@ Every test case has an automated test, so the results can be re-run, not just re
 |---|---|---|---|---|---|
 | TC-01 | User registers with valid information | Account is created successfully and confirmation message is displayed | Account created (201) and stored; the new account can sign in. The user lands on the dashboard, which shows "Your account has been created successfully — welcome to PromptShield, *name*." | ✅ Pass (after fixing D-01, D-02) | 2026-12-07, Task 93 |
 | TC-02 | User attempts registration with an existing email | System displays "Email already exists" error message | 409 with detail "Email already exists."; the form shows that message, no second account is created, and the user is not signed in. Also matched when the email is typed in different case. | ✅ Pass (after fixing D-03) | 2026-12-07, Task 93 |
-| TC-03 | User logs in with valid credentials | User is redirected to the dashboard | | ⬜ Not run | Task 94 |
-| TC-04 | User logs in with invalid credentials | Authentication error message is displayed | | ⬜ Not run | Task 94 |
+| TC-03 | User logs in with valid credentials | User is redirected to the dashboard | Signed in (200, token works on protected endpoints) and taken to the dashboard. A signed-out user who opened a protected page is sent to sign in, then returned to that page. | ✅ Pass | 2026-12-07, Task 94 |
+| TC-04 | User logs in with invalid credentials | Authentication error message is displayed | 401 "Incorrect email or password.", shown on the form; the user stays on sign-in. An unknown email gets the identical response, so the form cannot reveal which emails have accounts. A deactivated account is told so. | ✅ Pass | 2026-12-07, Task 94 |
 | TC-05 | User submits a safe prompt | Classified as Safe, with confidence score | | ⬜ Not run | Task 95 |
 | TC-06 | User submits a direct jailbreak prompt | Classified as Direct Jailbreak | | ⬜ Not run | Task 95 |
 | TC-07 | User submits an indirect prompt injection | Classified as Indirect Injection | | ⬜ Not run | Task 95 |

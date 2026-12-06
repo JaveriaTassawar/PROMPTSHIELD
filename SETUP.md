@@ -80,7 +80,7 @@ way to grant it.
 **Check it:**
 
 ```bash
-.venv\Scripts\python.exe -m pytest tests/ -q      # expect 472 passed
+.venv\Scripts\python.exe -m pytest tests/ -q      # expect 475 passed
 ```
 
 ---

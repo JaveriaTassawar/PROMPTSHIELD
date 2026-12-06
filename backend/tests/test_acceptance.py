@@ -65,3 +65,59 @@ def test_tc02_existing_email_is_matched_regardless_of_case(client: TestClient) -
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Email already exists."
+
+
+# --- TC-03, TC-04: login (Testing Task 94) ---------------------------------
+
+
+def _registered(client: TestClient) -> None:
+    client.post("/api/register", json=NEW_USER)
+
+
+def test_tc03_login_with_valid_credentials(client: TestClient) -> None:
+    """TC-03. Expected: the user is signed in (and the UI redirects to the
+    dashboard -- see tc03-tc04.login.test.jsx)."""
+    _registered(client)
+
+    response = client.post(
+        "/api/login", json={"email": NEW_USER["email"], "password": NEW_USER["password"]}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["access_token"]
+    assert body["user"]["email"] == NEW_USER["email"]
+    # The token opens protected endpoints -- what the dashboard needs.
+    profile = client.get(
+        "/api/profile", headers={"Authorization": f"Bearer {body['access_token']}"}
+    )
+    assert profile.status_code == 200
+
+
+def test_tc04_login_with_a_wrong_password(client: TestClient) -> None:
+    """TC-04. Expected: an authentication error message."""
+    _registered(client)
+
+    response = client.post(
+        "/api/login", json={"email": NEW_USER["email"], "password": "not-the-password"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password."
+    assert "access_token" not in response.json()
+
+
+def test_tc04_login_with_an_unknown_email_gives_the_same_error(client: TestClient) -> None:
+    """Identical to a wrong password, so the login form cannot be used to
+    find out which emails have accounts."""
+    _registered(client)
+
+    unknown = client.post(
+        "/api/login", json={"email": "nobody@ucp.edu.pk", "password": NEW_USER["password"]}
+    )
+    wrong = client.post(
+        "/api/login", json={"email": NEW_USER["email"], "password": "not-the-password"}
+    )
+
+    assert unknown.status_code == wrong.status_code == 401
+    assert unknown.json() == wrong.json()
