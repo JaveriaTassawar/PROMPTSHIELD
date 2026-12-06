@@ -340,28 +340,30 @@ _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like
 ✅ Task 74 — Dashboard shell — **done** (`AppLayout.jsx` + `SidebarNav.jsx`)
 ✅ Task 75 — Prompt Analyzer UI — **done** (`AnalyzerPage.jsx`; wired to the real API by Task 76)
 ✅ Task 76 — Wire Analyze button — **done** (one file changed; the hook was already isolated. **The mock fell through to "Direct Jailbreak" for any unrecognised prompt** — which is why innocent questions looked misclassified; the model was never involved. Real results now: adventure question → Safe 1.000, DAN → Direct Jailbreak 0.999. torch installed in the backend venv, so the suite runs **233 tests with none skipped**. A 503 reads as "model not running, prompt saved", not a failure)
-🔵 Task 77 — Detection Result — Safe state _(buildable with mock data any time — doesn't strictly need Task 75 first, but grouped here for flow)_
-🔵 Task 78 — Detection Result — Direct Jailbreak state (show sub-type from "Corrections" section 1 if available) _(buildable with mock data)_
-🔵 Task 79 — Detection Result — Indirect Injection state _(buildable with mock data)_
+✅ Task 77 — Detection Result — Safe state _(buildable with mock data any time — doesn't strictly need Task 75 first, but grouped here for flow)_ — **done** (built, verified against the code 2026-12-06)
+✅ Task 78 — Detection Result — Direct Jailbreak state (show sub-type from "Corrections" section 1 if available) _(buildable with mock data)_ — **done** (built, verified against the code 2026-12-06)
+✅ Task 79 — Detection Result — Indirect Injection state _(buildable with mock data)_ — **done** (built, verified against the code 2026-12-06)
 🔵 Task 80 — Confirm all 3 states — **unblocked** (Task 76 is wired; Safe and Direct Jailbreak both confirmed against the real model. **Indirect Injection still needs checking** — and note ML Task 36 found the model scored 0/3 on hand-written indirect prompts, so pick a realistic one)
 
 ### Frontend (Rana) — Avatar Guidance & Simulation Lab
 
-🔵 Task 81 — Avatar Guidance UI
-🔴 Task 82 — Wire Avatar Guidance — **needs Task 60 merged**
-🟡 Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged**
-🟡 Task 84 — Active Simulation screen
-🔴 Task 85 — Wire simulation flow — **needs Task 63 merged**
-🟡 Task 86 — Simulation Results screen
+✅ Task 81 — Avatar Guidance UI — **done** (built, verified against the code 2026-12-06)
+🔴 Task 82 — Wire Avatar Guidance — **needs Task 60 merged** _(backend side done — waiting only on the `backend/admin` PR being merged)_
+✅ Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged** — **done** (built, verified against the code 2026-12-06)
+✅ Task 84 — Active Simulation screen — **done** (built, verified against the code 2026-12-06)
+🔴 Task 85 — Wire simulation flow — **needs Task 63 merged** _(backend side done — waiting only on the `backend/admin` PR being merged)_
+✅ Task 86 — Simulation Results screen — **done** (built, verified against the code 2026-12-06)
 
 ### Frontend (Rana) — Learning Hub, Analytics & Admin
 
-🔵 Task 87 — Learning Hub screen
-🔵 Task 88 — Analytics dashboard UI
-🔴 Task 89 — Wire Analytics dashboard — **needs Task 64 merged**
-🔵 Task 90 — Admin panel UI
-🔴 Task 91 — Wire Admin users table — **needs Task 65 merged**
-🟡 Task 92 — Profile & settings page
+✅ Task 87 — Learning Hub screen — **done** (built, verified against the code 2026-12-06)
+✅ Task 88 — Analytics dashboard UI — **done** (built, verified against the code 2026-12-06)
+🔴 Task 89 — Wire Analytics dashboard — **needs Task 64 merged** _(backend side done — waiting only on the `backend/admin` PR being merged)_
+✅ Task 90 — Admin panel UI — **done** (built, verified against the code 2026-12-06)
+🔴 Task 91 — Wire Admin users table — **needs Task 65 merged** _(backend side done — waiting only on the `backend/admin` PR being merged)_
+🔵 Task 92 — Profile & settings page — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
+
+⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden.
 
 ### Testing & Submission
 _All prior tracks must be merged to main before this stage — the one part of the plan with no further parallelism._
