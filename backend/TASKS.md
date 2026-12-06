@@ -596,3 +596,19 @@ _379 backend tests pass (20 for this endpoint). Gated by `require_admin`, which 
 ✅ **Task 66** — Confirm error status codes across the API against SDS §6.4: 200, 201, 400, 401, 403, 404, 500. — **done**
 
 _394 backend tests pass (15 new in `test_status_codes.py`, one per SDS code). **Three drifts from the SDS fixed** in `app/core/errors.py`: (1) invalid input was FastAPI's **422**, now **400** "Invalid Request" — same `{detail: [{loc, msg, type}]}` body, so the frontend's `errorMessage()` works unchanged; (2) an unhandled crash returned plain text **without CORS headers**, so the browser hid it and the frontend said "could not reach the server" — now a JSON 500 that keeps CORS and never sends the traceback; (3) `/docs` advertised 422 on every endpoint — now 400. **Two codes outside the table kept on purpose:** **409** duplicate email (the register page tells it apart from a validation error) and **503** model not loaded (the analyzer shows "model offline"). A test pins the allowed set, so a new code cannot appear unnoticed. **All backend tasks (38–66) complete.**_
+
+---
+
+## SDS gaps (added 2026-12-07)
+
+_SDS §6.2 lists 15 endpoints; 10 were built. These tasks close the gap, plus the learning progress API that TC-14 needs. Numbered after 101 so existing numbers stay the same — finish them before testing Task 98._
+
+🔵 **Task 102** — `POST /api/logout` — revoke the caller's token on the server, so a copied token stops working after logout. JWTs are stateless, so this needs either a revoked-token list (by `jti`) or a per-user token version checked in `get_current_user`. Return 200; a second logout with the same token is 401.
+
+🔵 **Task 103** — `POST /api/classify` and `POST /api/severity` — SDS §6.2 lists them separately. Thin wrappers over the existing classifier service: `classify` returns the 3-class label (+ sub-type), `severity` returns severity + confidence. **No database write** — `/api/analyze-prompt` stays the endpoint that stores history.
+
+🔵 **Task 104** — `GET /api/tutorials` — the Learning Hub modules (title, category, XP, content). Today they live in the frontend; move the list to the backend so progress (Task 105) can reference module ids the server knows.
+
+🔵 **Task 105** — Learning progress API — `GET /api/learning-progress` (the caller's modules and status) and `PUT /api/learning-progress/{module}` (mark started / completed), using the `LearningProgress` model (Task 49, unique per user + module). Scoped to the caller, no `user_id` parameter. **TC-14 depends on this.**
+
+🔵 **Task 106** — `GET /api/report/{id}` — SDS: "Report ID → Downloadable Report". A download of one analysis (or the caller's history) with classification, sub-type, severity, confidence and guidance. **Decide the format at the start** — CSV is quick; PDF looks better in a demo but adds a dependency. Caller can only download their own reports (404 otherwise, same rule as history).

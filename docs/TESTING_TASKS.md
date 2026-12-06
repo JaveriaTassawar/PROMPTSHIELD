@@ -40,17 +40,17 @@ This is the **one stage with no parallelism left** — it needs the ML, Backend,
 
 Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a teammate's task first
 
-🔴 **Task 93** — TC-01, TC-02 — **needs Backend Tasks 50–51 merged**.
+🔵 **Task 93** — TC-01, TC-02 — **ready** (Backend Tasks 50–51 merged).
 
 🟡 **Task 94** — TC-03, TC-04.
 
-🔴 **Task 95** — TC-05, TC-06, TC-07 — **needs Backend Task 56 merged** (and therefore ML Task 35, unless the stub is still in place — note in the results which was used).
+🔵 **Task 95** — TC-05, TC-06, TC-07 — **ready** (Backend Task 56 merged) (and therefore ML Task 35, unless the stub is still in place — note in the results which was used).
 
 🟡 **Task 96** — TC-08, TC-09, TC-10 — sub-type identification, safe prompt suggestion, avatar guidance.
 
-🔴 **Task 97** — TC-11, TC-12 — **needs Backend Tasks 63–64 merged**.
+🔵 **Task 97** — TC-11, TC-12 — **ready** (Backend Tasks 63–64 merged).
 
-🟡 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load.
+🟡 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. **TC-14 needs Backend Task 105** (learning progress API).
 
 🟡 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
 

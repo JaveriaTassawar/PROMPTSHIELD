@@ -363,17 +363,30 @@ _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like
 🔵 Task 91 — Wire Admin users table — **ready** (backend merged in PR #33)
 🔵 Task 92 — Profile & settings page — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
 
-⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden. (3) **Five SDS §6.2 endpoints are not built and no task covers them:** `POST /api/classify`, `POST /api/severity`, `GET /api/tutorials`, `GET /api/report`, `POST /api/logout`. Classification and severity are already returned by `/api/analyze-prompt`; the others have no backend at all.
+⚠️ **Gaps found 2026-12-06 → now Tasks 102–110** (added 2026-12-07, see "SDS gaps" below): Learning Hub progress API, admin role controls, and the five SDS §6.2 endpoints that were never built.
+
+### SDS gaps (added 2026-12-07)
+_Found by checking the built API against SDS §6.2 and the test cases. Numbered after 101 so existing task numbers stay the same — but **finish these before Task 98/99**, since TC-14 depends on Task 105._
+
+🔵 Task 102 — Backend: `POST /api/logout` — make logout real on the server (revoke the token), not only cleared in the browser
+🔵 Task 103 — Backend: `POST /api/classify` + `POST /api/severity` — thin endpoints over the existing classifier, no DB write
+🔵 Task 104 — Backend: `GET /api/tutorials` — serve the Learning Hub modules from the backend
+🔵 Task 105 — Backend: Learning progress API — read and update `LearningProgress` (Task 49) per user — **TC-14 needs this**
+🔵 Task 106 — Backend: `GET /api/report/{id}` — downloadable analysis report (decide the format, PDF or CSV, at the start)
+🔴 Task 107 — Frontend: wire logout to `POST /api/logout` — **needs Task 102**
+🔴 Task 108 — Frontend: Learning Hub reads `/api/tutorials` and the progress API instead of localStorage — **needs Tasks 104, 105**
+🔴 Task 109 — Frontend: "Download report" button — **needs Task 106**
+🔵 Task 110 — Frontend: disable or hide the Admin role controls until the backend supports role changes (Task 65 is list-only on purpose)
 
 ### Testing & Submission
 _All prior tracks must be merged to main before this stage — the one part of the plan with no further parallelism._
 
-🔴 Task 93 — TC-01, TC-02 (per SRS/SDS Test Design table — registration success + duplicate email) — **needs Tasks 50–51 merged**
+🔵 Task 93 — TC-01, TC-02 (per SRS/SDS Test Design table — registration success + duplicate email) — **ready** (Tasks 50–51 merged)
 🟡 Task 94 — TC-03, TC-04 (login success + invalid credentials)
-🔴 Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection classification — use real-world example prompts from the held-out test set, hand-picked to avoid explicit content) — **needs Task 56 merged**
+🔵 Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection classification — use real-world example prompts from the held-out test set, hand-picked to avoid explicit content) — **needs Task 56 merged** — **ready** (Task 56 merged)
 🟡 Task 96 — TC-08, TC-09, TC-10 (sub-type identification, safe prompt suggestion, avatar guidance)
-🔴 Task 97 — TC-11, TC-12 (simulation sandbox access, admin dashboard analytics) — **needs Tasks 63–64 merged**
-🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load)
+🔵 Task 97 — TC-11, TC-12 (simulation sandbox access, admin dashboard analytics) — **ready** (Tasks 63–64 merged in PR #33)
+🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — **TC-14 needs Task 105**
 🟡 Task 99 — Fix failing cases
 🟡 Task 100 — Finalize README
 🟡 Task 101 — Tag release for submission

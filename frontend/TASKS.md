@@ -167,4 +167,16 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 🔵 **Task 92** — Profile & settings page — personal info, notification toggles, API key display. — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
 
-⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden. (3) **Five SDS §6.2 endpoints are not built and no task covers them:** `POST /api/classify`, `POST /api/severity`, `GET /api/tutorials`, `GET /api/report`, `POST /api/logout`. Classification and severity are already returned by `/api/analyze-prompt`; the others have no backend at all.
+⚠️ **Gaps found 2026-12-06 → now Tasks 102–110** (added 2026-12-07, see "SDS gaps" below): Learning Hub progress API, admin role controls, and the five SDS §6.2 endpoints that were never built.
+
+---
+
+## SDS gaps (added 2026-12-07)
+
+🔴 **Task 107** — Wire logout → `POST /api/logout`, then clear the stored token as today — **needs Backend Task 102**.
+
+🔴 **Task 108** — Learning Hub: load modules from `GET /api/tutorials` and progress from the learning progress API instead of `localStorage` — **needs Backend Tasks 104 and 105**. Only `useLearningProgress` should need to change.
+
+🔴 **Task 109** — "Download report" button on an analysis result / history → `GET /api/report/{id}` — **needs Backend Task 106**.
+
+🔵 **Task 110** — Admin panel: disable or hide the role controls (`RoleControl.jsx`). Backend Task 65 is deliberately list-only until there is an audit trail, so a working-looking control would mislead.
