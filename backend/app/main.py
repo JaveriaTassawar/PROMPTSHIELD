@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.errors import install_error_handling
 from app.routers import admin, analysis, auth, dashboard, health, simulation
 
 API_TITLE = "PromptShield API"
@@ -44,6 +45,10 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
     )
+
+    # BEFORE CORSMiddleware: the last middleware added is outermost, so
+    # this order keeps CORS headers on a 500. See app/core/errors.py.
+    install_error_handling(app)
 
     app.add_middleware(
         CORSMiddleware,

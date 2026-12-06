@@ -71,7 +71,7 @@ INACTIVE_ACCOUNT_DETAIL = "This account has been deactivated."
     status_code=status.HTTP_201_CREATED,
     responses={
         409: {"description": DUPLICATE_EMAIL_DETAIL},
-        422: {"description": "Validation failed (bad email, short password, unknown role)"},
+        400: {"description": "Validation failed (bad email, short password, unknown role)"},
     },
 )
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> User:

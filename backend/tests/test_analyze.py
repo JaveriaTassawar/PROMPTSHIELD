@@ -223,14 +223,14 @@ def test_unauthenticated_is_401(client: TestClient) -> None:
     assert response.status_code == 401
 
 
-def test_empty_prompt_is_422(client: TestClient, token: str) -> None:
+def test_empty_prompt_is_400(client: TestClient, token: str) -> None:
     response = client.post(
         "/api/analyze-prompt", json={"prompt": ""}, headers=auth(token)
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
-def test_oversized_prompt_is_422_not_500(
+def test_oversized_prompt_is_400_not_500(
     client: TestClient, token: str
 ) -> None:
     """Rejected at the edge rather than at the database, and without
@@ -241,7 +241,7 @@ def test_oversized_prompt_is_422_not_500(
         json={"prompt": "x" * (MAX_PROMPT_CHARS + 1)},
         headers=auth(token),
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_long_but_allowed_prompt_is_accepted(

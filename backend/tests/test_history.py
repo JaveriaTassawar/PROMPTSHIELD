@@ -202,11 +202,11 @@ def test_oversized_limit_is_rejected(client: TestClient, token: str) -> None:
     response = client.get(
         f"/api/history?limit={MAX_PAGE_SIZE + 1}", headers=auth(token)
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_negative_offset_is_rejected(client: TestClient, token: str) -> None:
-    assert client.get("/api/history?offset=-1", headers=auth(token)).status_code == 422
+    assert client.get("/api/history?offset=-1", headers=auth(token)).status_code == 400
 
 
 def test_offset_past_the_end_is_empty_not_an_error(

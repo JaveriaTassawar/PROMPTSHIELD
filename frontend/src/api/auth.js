@@ -16,7 +16,7 @@ import { api } from './client.js'
 // POST /api/register → 201, or 409 if the email is taken.
 //
 // `role` is one of student | developer | researcher | organization.
-// `admin` is rejected with 422: the endpoint is unauthenticated, so the
+// `admin` is rejected with 400: the endpoint is unauthenticated, so the
 // backend refuses to let a visitor grant themselves that (backend Task
 // 50). RegisterPage already omits it from its options.
 export async function register({ name, email, password, role }) {

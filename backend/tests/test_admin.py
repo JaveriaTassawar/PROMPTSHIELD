@@ -225,7 +225,7 @@ def test_oversized_limit_is_rejected(
 ) -> None:
     assert client.get(
         "/api/admin/users?limit=500", headers=auth(admin_token)
-    ).status_code == 422
+    ).status_code == 400
 
 
 def test_role_filter(client: TestClient, admin_token: str) -> None:
@@ -245,7 +245,7 @@ def test_unknown_role_filter_is_rejected_not_ignored(
     """A typo must not silently return every user as if filtered."""
     assert client.get(
         "/api/admin/users?role=admn", headers=auth(admin_token)
-    ).status_code == 422
+    ).status_code == 400
 
 
 def test_active_only_filter(

@@ -216,13 +216,13 @@ def test_endpoint_serves_every_class(
     assert body["source"] == "backend"
 
 
-def test_unknown_classification_is_422(client: TestClient, token: str) -> None:
+def test_unknown_classification_is_400(client: TestClient, token: str) -> None:
     response = client.post(
         "/api/avatar-guide",
         json={"classification": "Prompt Leaking"},
         headers=auth(token),
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_unauthenticated_is_401(client: TestClient) -> None:
