@@ -50,9 +50,9 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 97** — TC-11, TC-12 — **done** (2026-12-07). **Both failed first and pass after 2 defects were fixed.** D-07 (TC-11): the sandbox's Test prompt box was disabled and `simulate-attack` took only scripted turns, although SDS 6.2 lists "Scenario ID, Prompt" — learners can now test their own prompt and see whether it was caught (never recorded or scored). D-08 (TC-12): no system-wide admin analytics and no severity metrics anywhere — added admin-only `GET /api/admin/analytics` with severity counts, shown on the Admin panel, and severity on users' Analytics. Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. TC-14 is unblocked: learning progress is saved per account (Backend Tasks 104, 105; Frontend Task 108).
+✅ **Task 98** — TC-13, TC-14, TC-15 — **done** (2026-12-07). **All pass; TC-15 failed first.** TC-13: every analysis stores prompt, result, sub-type, suggestion and guidance, and the prompt survives a model outage. TC-14: progress counts, statuses and XP match exactly, in the API and on the Learning Hub. **D-09 (TC-15):** under 5 concurrent users the slowest requests took 1.1–1.3 s because `analyze-prompt` held a SQLite write lock while the model ran — the prompt is now committed first; concurrent p95 fell to 232–291 ms, all requests under 1 s, model p95 under 83 ms. Re-runnable with `backend/scripts/tc15_load_test.py`. Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🟡 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
+🔵 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
 
 🟡 **Task 100** — Finalise `README.md` — setup steps for all three tracks, the real accuracy numbers from ML Task 31, and a link to `MODEL_CARD.md`.
 
