@@ -35,3 +35,21 @@ export async function analyzePrompt(prompt) {
   const { data } = await api.post('/api/analyze-prompt', { prompt })
   return data
 }
+
+// POST /api/avatar-guide (frontend Task 82, backend Task 60).
+//
+// Sends the classification, never the prompt text -- the guidance explains
+// the attack class, and the prompt may itself be an attack payload. With
+// `promptId`, the backend also stores the guidance against that analysis.
+//
+// -> { summary, whyTitle, why, nextSteps[], do[], dont[], keyDefence,
+//      source: 'backend', scope: 'class' | 'subtype' }
+export async function getAvatarGuidance({ classification, subtype, subtypeReliable, promptId }) {
+  const { data } = await api.post('/api/avatar-guide', {
+    classification,
+    subtype: subtype ?? null,
+    subtypeReliable: subtypeReliable ?? true,
+    promptId: promptId ?? null,
+  })
+  return data
+}

@@ -122,12 +122,11 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 md:min-h-8 md:pl-48">
           <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">Aria’s security briefing</p>
-          {guidance.source === 'general' && (
-            <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
-              <InfoIcon className="h-3.5 w-3.5 shrink-0" />
-              General guidance · {guidance.scope} · Not generated from your prompt
-            </p>
-          )}
+          {/* Both sources explain the attack class, never the prompt itself. */}
+          <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
+            <InfoIcon className="h-3.5 w-3.5 shrink-0" />
+            {guidance.source === 'backend' ? 'Guidance' : 'General guidance'} · {guidance.scope} · Not generated from your prompt
+          </p>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-8">

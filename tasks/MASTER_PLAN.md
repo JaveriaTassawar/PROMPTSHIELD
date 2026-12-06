@@ -348,7 +348,7 @@ _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like
 ### Frontend (Rana) — Avatar Guidance & Simulation Lab
 
 ✅ Task 81 — Avatar Guidance UI — **done** (built, verified against the code 2026-12-06)
-🔵 Task 82 — Wire Avatar Guidance — **ready** (backend merged in PR #33)
+✅ Task 82 — Wire Avatar Guidance — **done** (2026-12-06). `useAriaGuidance` shows the built-in guidance at once, then swaps in `POST /api/avatar-guide`; if the request fails the built-in guidance stays. Sends the classification, never the prompt text. Passes `promptId`, so the guidance is stored against the analysis — verified: 2 analyses → 2 `AvatarGuidance` rows, no duplicate when the request repeats. The backend's string `keyDefence` is converted to the panel's `{subtype, text}`. Lint + build clean.
 ✅ Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged** — **done** (built, verified against the code 2026-12-06)
 ✅ Task 84 — Active Simulation screen — **done** (built, verified against the code 2026-12-06)
 🔵 Task 85 — Wire simulation flow — **ready** (backend merged in PR #33)
@@ -363,7 +363,7 @@ _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like
 🔵 Task 91 — Wire Admin users table — **ready** (backend merged in PR #33)
 🔵 Task 92 — Profile & settings page — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
 
-⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden.
+⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden. (3) **Five SDS §6.2 endpoints are not built and no task covers them:** `POST /api/classify`, `POST /api/severity`, `GET /api/tutorials`, `GET /api/report`, `POST /api/logout`. Classification and severity are already returned by `/api/analyze-prompt`; the others have no backend at all.
 
 ### Testing & Submission
 _All prior tracks must be merged to main before this stage — the one part of the plan with no further parallelism._
