@@ -27,6 +27,7 @@ from app.routers import (
     admin,
     analysis,
     auth,
+    classify,
     dashboard,
     health,
     learning,
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(analysis.router)
+    app.include_router(classify.router)
     app.include_router(simulation.router)
     app.include_router(dashboard.router)
     app.include_router(admin.router)

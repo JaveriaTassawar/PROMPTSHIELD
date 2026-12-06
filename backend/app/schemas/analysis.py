@@ -31,6 +31,27 @@ class AnalyzeRequest(BaseModel):
     )
 
 
+class ClassifyResponse(BaseModel):
+    """Body returned by POST /api/classify (Task 103): the classification
+    alone, with the same field names as AnalyzeResponse."""
+
+    classification: str
+    confidenceScore: float
+    subtype: str | None = None
+    subtypeConfidence: float | None = None
+    subtypeReliable: bool = True
+
+
+class SeverityResponse(BaseModel):
+    """Body returned by POST /api/severity (Task 103). SDS 6.2: "Severity
+    Level and Confidence Score". The classification is included because a
+    severity means little without knowing what it is the severity of."""
+
+    severity: str
+    confidenceScore: float
+    classification: str
+
+
 class AnalyzeResponse(BaseModel):
     """SDS §6.5 response shape.
 
