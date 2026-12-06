@@ -159,7 +159,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 88** — Analytics dashboard UI — attack-frequency chart, model-accuracy tile, avg-response-time tile, **sub-type breakdown table** (recharts is already installed). — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 89** — Wire Analytics → `GET /api/dashboard` — **ready** (backend merged in PR #33)
+✅ **Task 89** — Wire Analytics → `GET /api/dashboard` — **done** (2026-12-07). Analytics now reads the signed-in user's own figures from `GET /api/dashboard`: total analyses, 7-day attack chart, measured average model time (shown in ms — about 20 ms, where the old "0.02s" format hid it) and the sub-type table. **Backend bug fixed:** `analysed_at` is stored in UTC but "today" was the local date, so analyses made between local midnight and the UTC rollover landed on yesterday's bar (caught live at 00:42 UTC+5: 4 analyses showed as 0). Each timestamp is now converted to a local date first; a new test failed on the old code and passes now (397 backend tests pass). When the optional sub-type model is not on the server, the table now says how many attacks had no sub-type instead of implying there were none. Removed `mocks/dashboard.js`; the backend contract test now checks every field the hook reads. **Related, not fixed:** `SimulationSession.end_time` and `AvatarGuidance.displayed_at` use local `datetime.now()` while their start/created times are UTC server defaults, so durations are off by the UTC offset.
 
 ✅ **Task 90** — Admin panel UI — user management table, role controls, system-health panel. — **done** (built, verified against the code 2026-12-06)
 

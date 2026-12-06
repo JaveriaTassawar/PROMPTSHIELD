@@ -12,28 +12,31 @@ const NAV_ITEM = findNavItem('/analytics')
 
 const DATA_STATE = {
   loading: 'Loading',
-  unavailable: 'API not connected',
   error: 'Could not load',
 }
 
-// Analytics (Task 88, local preview). Only the offline model accuracy is a
-// real figure. Everything else comes from useDashboardStats(), which Task 89
-// wires to GET /api/dashboard; ?mock=preview shows clearly labelled sample data.
+// Analytics (Task 88 UI, Task 89 wiring). Figures come from GET /api/dashboard
+// and describe the signed-in user's own analyses. The model accuracy tile is
+// the fixed offline test score, labelled as such.
 function AnalyticsPage() {
   const { status, stats } = useDashboardStats()
   const loading = status === 'loading'
   const sample = stats?.sample === true
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Local preview'
+  if (status === 'success') dataState = sample ? 'Sample data' : 'Live'
 
-  let totalNote = 'Dashboard API not connected yet'
+  let totalNote = ''
   if (status === 'error') totalNote = 'Could not be loaded'
   else if (sample) totalNote = 'Sample value · not real'
   else if (status === 'success') totalNote = 'Prompts analysed'
 
-  let responseNote = 'No measured source yet'
-  if (sample && stats.avgResponseTimeMs != null) responseNote = 'Sample value · not measured'
+  let responseNote = ''
+  if (status === 'error') responseNote = 'Could not be loaded'
+  else if (sample && stats.avgResponseTimeMs != null) responseNote = 'Sample value · not measured'
+  else if (status === 'success') {
+    responseNote = stats.avgResponseTimeMs != null ? 'Measured model time · your analyses' : 'Nothing measured yet'
+  }
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
@@ -69,7 +72,7 @@ function AnalyticsPage() {
         />
         <MetricTile
           label="Avg response time"
-          value={stats?.avgResponseTimeMs != null ? `${(stats.avgResponseTimeMs / 1000).toFixed(2)}s` : null}
+          value={formatDuration(stats?.avgResponseTimeMs)}
           note={responseNote}
           loading={loading}
           sample={sample}
@@ -81,11 +84,18 @@ function AnalyticsPage() {
       <SubtypeBreakdownTable
         subtypes={stats?.subtypes ?? null}
         totalAttacks={stats?.totalAttacks ?? 0}
+        attacksWithoutSubtype={stats?.attacksWithoutSubtype ?? 0}
         loading={loading}
         sample={sample}
       />
     </div>
   )
+}
+
+// Model time is usually tens of milliseconds, which "0.01s" would hide.
+function formatDuration(ms) {
+  if (ms == null) return null
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`
 }
 
 export default AnalyticsPage

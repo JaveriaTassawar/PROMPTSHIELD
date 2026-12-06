@@ -6,13 +6,18 @@ import { ALL_SUBTYPES } from '../../hooks/useDashboardStats.js'
 // counts (API not connected, loading or failed) the rows still list the
 // taxonomy, with "—" in place of numbers.
 // % of total = sub-type count ÷ all attacks counted here, to one decimal place.
-function SubtypeBreakdownTable({ subtypes, totalAttacks, loading = false, sample = false }) {
+function SubtypeBreakdownTable({ subtypes, totalAttacks, attacksWithoutSubtype = 0, loading = false, sample = false }) {
   const rows = subtypes ?? ALL_SUBTYPES
   const hasCounts = subtypes != null
 
-  let footnote = 'Counts appear here once PromptShield’s dashboard API is connected.'
+  let footnote = ''
   if (loading) footnote = 'Loading sub-type counts…'
-  else if (hasCounts) footnote = `% of total is each sub-type’s share of all ${totalAttacks} attacks listed.`
+  else if (hasCounts) {
+    footnote = `% of total is each sub-type’s share of all ${totalAttacks} attacks listed.`
+    if (attacksWithoutSubtype > 0) {
+      footnote += ` ${attacksWithoutSubtype} more attack${attacksWithoutSubtype === 1 ? ' was' : 's were'} detected without a sub-type.`
+    }
+  }
 
   return (
     <Card className="p-5">
