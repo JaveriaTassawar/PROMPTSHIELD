@@ -40,9 +40,9 @@ This is the **one stage with no parallelism left** — it needs the ML, Backend,
 
 Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a teammate's task first
 
-🔵 **Task 93** — TC-01, TC-02 — **ready** (Backend Tasks 50–51 merged).
+✅ **Task 93** — TC-01, TC-02 — **done** (2026-12-07). **Both pass after 3 defects were fixed** — see [`TEST_RESULTS.md`](TEST_RESULTS.md). D-01: the register and login pages still showed "Mock … nothing was saved" success messages. D-02: TC-01's confirmation was never readable — the page jumped straight to the dashboard; the dashboard now shows "Your account has been created successfully". D-03: the duplicate message now reads exactly "Email already exists." as the SDS says. Added **Vitest + React Testing Library** to the frontend (`npm test`) for UI-level test cases, and `backend/tests/test_acceptance.py` with one test per TC. The TC-01 UI test was checked to **fail on the old code** and pass on the fix. 472 backend tests pass.
 
-🟡 **Task 94** — TC-03, TC-04.
+🔵 **Task 94** — TC-03, TC-04.
 
 🔵 **Task 95** — TC-05, TC-06, TC-07 — **ready** (Backend Task 56 merged) (and therefore ML Task 35, unless the stub is still in place — note in the results which was used).
 

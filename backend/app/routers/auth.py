@@ -64,7 +64,8 @@ router = APIRouter(prefix="/api", tags=["auth"])
 # irrelevant, only the work of checking it matters.
 _TIMING_DUMMY_HASH = hash_password("timing-equalisation-placeholder")
 
-DUPLICATE_EMAIL_DETAIL = "An account with that email already exists."
+# Worded exactly as SDS test case TC-02 expects.
+DUPLICATE_EMAIL_DETAIL = "Email already exists."
 
 # One message for every login failure -- see the login docstring.
 INVALID_CREDENTIALS_DETAIL = "Incorrect email or password."

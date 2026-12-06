@@ -90,11 +90,6 @@ function LoginPage() {
             {errorText || 'Invalid email or password.'}
           </Alert>
         )}
-        {status === 'success' && (
-          <Alert variant="success" className="mb-4">
-            Mock sign-in succeeded — no account was checked. Real login is wired in Task 72.
-          </Alert>
-        )}
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <FormField

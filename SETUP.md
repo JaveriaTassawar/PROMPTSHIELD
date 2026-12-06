@@ -80,7 +80,7 @@ way to grant it.
 **Check it:**
 
 ```bash
-.venv\Scripts\python.exe -m pytest tests/ -q      # expect 469 passed
+.venv\Scripts\python.exe -m pytest tests/ -q      # expect 472 passed
 ```
 
 ---
@@ -108,7 +108,12 @@ the app itself begins at register or login.
 ```bash
 npm run lint
 npm run build
+npm test          # UI tests for the SDS test cases (Vitest)
 ```
+
+If `npm install` fails with `Cannot read properties of null (reading
+'edgesOut')`, that is a bug in npm 10, not the project. Run
+`npx npm@11 install` once instead.
 
 ---
 
