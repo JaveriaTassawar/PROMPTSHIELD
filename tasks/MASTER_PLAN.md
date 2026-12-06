@@ -371,7 +371,7 @@ _Found by checking the built API against SDS §6.2 and the test cases. Numbered 
 🔵 Task 102 — Backend: `POST /api/logout` — make logout real on the server (revoke the token), not only cleared in the browser
 🔵 Task 103 — Backend: `POST /api/classify` + `POST /api/severity` — thin endpoints over the existing classifier, no DB write
 🔵 Task 104 — Backend: `GET /api/tutorials` — serve the Learning Hub modules from the backend
-🔵 Task 105 — Backend: Learning progress API — read and update `LearningProgress` (Task 49) per user — **TC-14 needs this**
+✅ Task 105 — Backend: Learning progress API — read and update `LearningProgress` (Task 49) per user — **TC-14 needs this** — **done** (2026-12-07). `GET /api/learning-progress` returns all 9 modules (Safe Prompting + one per sub-type) with the caller's status; `PUT /api/learning-progress/{module}` sets `not_started` / `in_progress` / `completed`. Unknown module → 404, nothing written. Reading creates no rows, so "opened" and "never opened" stay different. One row per user per module, updated in place; reopening clears the completion time. Timestamps are UTC with an explicit offset (avoids the Task 89 timezone bug). Caller-scoped, no `user_id` parameter. Module ids match `learningModules.js` — a test pins it. 14 new tests; 414 backend tests pass.
 🔵 Task 106 — Backend: `GET /api/report/{id}` — downloadable analysis report (decide the format, PDF or CSV, at the start)
 🔴 Task 107 — Frontend: wire logout to `POST /api/logout` — **needs Task 102**
 🔴 Task 108 — Frontend: Learning Hub reads `/api/tutorials` and the progress API instead of localStorage — **needs Tasks 104, 105**
