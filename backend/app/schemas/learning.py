@@ -32,9 +32,36 @@ class LearningProgressResponse(BaseModel):
     modules: list[ModuleProgress] = Field(default_factory=list)
     completed: int = 0
     total: int = 0
+    # completed x XP_PER_MODULE (services/tutorials.py).
+    xp: int = 0
 
 
 class ProgressUpdate(BaseModel):
     """Body of PUT /api/learning-progress/{module}."""
 
     status: ProgressStatus
+
+
+class TutorialPractice(BaseModel):
+    label: str
+    text: str
+
+
+class Tutorial(BaseModel):
+    """One Learning Hub module (Task 104). Field names match
+    frontend/src/config/learningModules.js."""
+
+    id: str
+    category: str
+    categoryLabel: str
+    title: str
+    summary: str
+    practice: TutorialPractice
+    xp: int
+
+
+class TutorialsResponse(BaseModel):
+    tutorials: list[Tutorial] = Field(default_factory=list)
+    total: int = 0
+    # XP for completing one module -- see services/tutorials.py.
+    xpPerModule: int = 0

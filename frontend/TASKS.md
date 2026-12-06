@@ -175,7 +175,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 🔴 **Task 107** — Wire logout → `POST /api/logout`, then clear the stored token as today — **needs Backend Task 102**.
 
-🔴 **Task 108** — Learning Hub: load modules from `GET /api/tutorials` and progress from the learning progress API instead of `localStorage` — **needs Backend Tasks 104 and 105**. Only `useLearningProgress` should need to change.
+🔵 **Task 108** — Learning Hub: load modules from `GET /api/tutorials` and progress from the learning progress API instead of `localStorage` — **ready** (Backend Tasks 104 and 105 done). Only `useLearningProgress` should need to change.
 
 🔴 **Task 109** — "Download report" button on an analysis result / history → `GET /api/report/{id}` — **needs Backend Task 106**.
 

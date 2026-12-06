@@ -23,7 +23,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import install_error_handling
-from app.routers import admin, analysis, auth, dashboard, health, learning, simulation
+from app.routers import (
+    admin,
+    analysis,
+    auth,
+    dashboard,
+    health,
+    learning,
+    simulation,
+    tutorials,
+)
 
 API_TITLE = "PromptShield API"
 API_VERSION = "0.1.0"
@@ -68,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(dashboard.router)
     app.include_router(admin.router)
     app.include_router(learning.router)
+    app.include_router(tutorials.router)
 
     # Registered inside the factory, not on the module-level `app` below.
     # A decorator applied after create_app() returns would attach only to

@@ -13,9 +13,8 @@ FOUR DECISIONS:
    An unknown module id is 404, not a new row. Accepting any string would
    let a typo -- or a crafted request -- create progress for a module that
    does not exist, and the completed/total figures would stop meaning
-   anything. The ids match frontend/src/config/learningModules.js, which
-   derives them from the same sub-type names; a test pins the match.
-   Task 104 serves the full module content from here.
+   anything. The list lives in services/tutorials.py (Task 104), which
+   GET /api/tutorials serves, so the two endpoints cannot disagree.
 
 2. UNTOUCHED MODULES ARE LISTED AS not_started WITHOUT CREATING ROWS.
 
@@ -46,26 +45,15 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.progress import COMPLETED, LearningProgress
-from app.models.subtype import SUBTYPE_NAMES
 from app.models.user import User
 from app.schemas.learning import (
     LearningProgressResponse,
     ModuleProgress,
     ProgressUpdate,
 )
+from app.services.tutorials import MODULE_IDS, XP_PER_MODULE
 
 router = APIRouter(prefix="/api/learning-progress", tags=["learning"])
-
-
-def _module_id(name: str) -> str:
-    """'Persona Hijacking' -> 'persona-hijacking', as the frontend does."""
-    return name.lower().replace(" ", "-")
-
-
-# Learning Hub order: Safe Prompting first, then one module per sub-type.
-MODULE_IDS: tuple[str, ...] = ("safe-prompting",) + tuple(
-    _module_id(name) for name in SUBTYPE_NAMES
-)
 
 
 def _utc_now() -> datetime:
@@ -110,10 +98,12 @@ def get_progress(
         )
     }
     modules = [_to_out(module, rows.get(module)) for module in MODULE_IDS]
+    completed = sum(1 for m in modules if m.status == COMPLETED)
     return LearningProgressResponse(
         modules=modules,
-        completed=sum(1 for m in modules if m.status == COMPLETED),
+        completed=completed,
         total=len(modules),
+        xp=completed * XP_PER_MODULE,
     )
 
 
