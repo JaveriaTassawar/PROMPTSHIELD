@@ -348,7 +348,7 @@ _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like
 ### Frontend (Rana) — Avatar Guidance & Simulation Lab
 
 ✅ Task 81 — Avatar Guidance UI — **done** (built, verified against the code 2026-12-06)
-✅ Task 82 — Wire Avatar Guidance — **done** (2026-12-06). `useAriaGuidance` shows the built-in guidance at once, then swaps in `POST /api/avatar-guide`; if the request fails the built-in guidance stays. Sends the classification, never the prompt text. Passes `promptId`, so the guidance is stored against the analysis — verified: 2 analyses → 2 `AvatarGuidance` rows, no duplicate when the request repeats. The backend's string `keyDefence` is converted to the panel's `{subtype, text}`. Lint + build clean.
+✅ Task 82 — Wire Avatar Guidance — **done** (2026-12-07). `useAriaGuidance` shows the built-in guidance at once, then swaps in `POST /api/avatar-guide`; if the request fails the built-in guidance stays. Sends the classification, never the prompt text. Passes `promptId`, so the guidance is stored against the analysis — verified: 2 analyses → 2 `AvatarGuidance` rows, no duplicate when the request repeats. The backend's string `keyDefence` is converted to the panel's `{subtype, text}`. Lint + build clean.
 ✅ Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged** — **done** (built, verified against the code 2026-12-06)
 ✅ Task 84 — Active Simulation screen — **done** (built, verified against the code 2026-12-06)
 🔵 Task 85 — Wire simulation flow — **ready** (backend merged in PR #33)

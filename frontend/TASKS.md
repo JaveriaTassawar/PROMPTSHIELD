@@ -143,7 +143,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 81** — Avatar Guidance UI — the "Aria" panel: what happened / why it's dangerous / next steps, with DO and DON'T columns per the SDS prototype. — **done** (built, verified against the code 2026-12-06)
 
-✅ **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **done** (2026-12-06). `useAriaGuidance` shows the built-in guidance at once, then swaps in `POST /api/avatar-guide`; if the request fails the built-in guidance stays. Sends the classification, never the prompt text. Passes `promptId`, so the guidance is stored against the analysis — verified: 2 analyses → 2 `AvatarGuidance` rows, no duplicate when the request repeats. The backend's string `keyDefence` is converted to the panel's `{subtype, text}`. Lint + build clean.
+✅ **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **done** (2026-12-07). `useAriaGuidance` shows the built-in guidance at once, then swaps in `POST /api/avatar-guide`; if the request fails the built-in guidance stays. Sends the classification, never the prompt text. Passes `promptId`, so the guidance is stored against the analysis — verified: 2 analyses → 2 `AvatarGuidance` rows, no duplicate when the request repeats. The backend's string `keyDefence` is converted to the panel's `{subtype, text}`. Lint + build clean.
 
 ✅ **Task 83** — Simulation scenario picker — cards with difficulty badges. UI buildable with a mocked scenario list; real data **needs Backend Task 62 merged**. — **done** (built, verified against the code 2026-12-06)
 
