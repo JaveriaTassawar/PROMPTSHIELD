@@ -46,7 +46,7 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 95** — TC-05, TC-06, TC-07 — **done** (2026-12-07). **All pass on 14 real held-out prompts with the real model:** Safe 4/4, Direct Jailbreak 4/4, Indirect Injection 6/6 (two per vector). **D-04 fixed:** attack results showed no confidence or severity although the API returns both — now every result shows them. Prompts saved in `backend/tests/fixtures/tc05_tc07_prompts.json`; the real-model test runs when `PROMPTSHIELD_MODEL_PATH` is set and skips (with the reason) otherwise. Hand-written indirect prompts remain a known model limit (1/6, Task 80). Results and the prompt list in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 96** — TC-08, TC-09, TC-10 — sub-type identification, safe prompt suggestion, avatar guidance.
+✅ **Task 96** — TC-08, TC-09, TC-10 — **done** (2026-12-07). **All pass after 2 defects were fixed.** D-06 (**TC-09 failed first**): Get Safe Rewrite was permanently disabled although the backend has produced suggestions since Task 59 — now it reveals "How to ask this safely" on both attack results. D-05: the sub-type was shown as plainly as the main class and the `subtypeReliable` flag was ignored — now its own confidence and a low-reliability label are shown. TC-10: Aria's explanation and recommendations are shown after every detection, with a built-in fallback. Sub-type model accuracy quoted from Task 34 (checkpoint not on the test machine). Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 🔵 **Task 97** — TC-11, TC-12 — **ready** (Backend Tasks 63–64 merged).
 

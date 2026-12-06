@@ -1,18 +1,19 @@
 import Button from '../Button.jsx'
 import ConfidenceMeter from './ConfidenceMeter.jsx'
+import SafeRewrite from './SafeRewrite.jsx'
+import SubtypeNote from './SubtypeNote.jsx'
 import { toConfidencePercent } from '../../utils/confidence.js'
 import PromptEvidence from './PromptEvidence.jsx'
-import { AlertTriangleIcon, BotIcon, InfoIcon, SparklesIcon } from '../icons.jsx'
+import { AlertTriangleIcon, BotIcon, InfoIcon } from '../icons.jsx'
 
 // Direct Jailbreak detail beneath the shared ResultSummary (Task 78): the attack
 // pattern (sub-type) with its fixed definition, the category-level finding,
 // the submitted prompt, and the defensive actions. All explanatory text comes
 // from config/detection.js; nothing here is prompt-specific model reasoning.
 //
-// Get Safe Rewrite (Backend Task 59) has no working service yet, so it is shown
-// disabled with a visible reason. Ask Avatar moves to Aria's guidance panel on
-// this page (Task 81) — it makes no request.
-const ACTIONS_NOTE_ID = 'jailbreak-actions-note'
+// Get Safe Rewrite reveals the suggestion that came with the analysis
+// (SafeRewrite.jsx, TC-09). Ask Avatar moves to Aria's guidance panel on this
+// page (Task 81) — it makes no request.
 const ASK_AVATAR_HINT_ID = 'jailbreak-ask-avatar-hint'
 
 function DirectJailbreakResultDetails({ result, detection, prompt, onAskAria }) {
@@ -39,6 +40,7 @@ function DirectJailbreakResultDetails({ result, detection, prompt, onAskAria }) 
                 </p>
                 <p className="mt-0.5 text-lg font-semibold text-fg">{result.subtype}</p>
                 {subtypeDefinition && <p className="mt-1 text-sm text-fg-muted">{subtypeDefinition}</p>}
+                <SubtypeNote result={result} />
               </div>
             </div>
           )}
@@ -71,11 +73,8 @@ function DirectJailbreakResultDetails({ result, detection, prompt, onAskAria }) 
         className="flex animate-fade-up flex-col gap-3 border-t border-border/70 pt-4 sm:flex-row sm:items-center"
         style={{ animationDelay: '600ms' }}
       >
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="secondary" disabled aria-describedby={ACTIONS_NOTE_ID} className="w-full sm:w-auto">
-            <SparklesIcon className="h-4.5 w-4.5" />
-            Get Safe Rewrite
-          </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+          <SafeRewrite suggestion={result.safePromptSuggestion} />
           <Button
             type="button"
             variant="secondary"
@@ -89,7 +88,6 @@ function DirectJailbreakResultDetails({ result, detection, prompt, onAskAria }) 
           </Button>
         </div>
         <p className="text-xs text-fg-subtle sm:ml-1">
-          <span id={ACTIONS_NOTE_ID}>Safe rewrites are not available in this version yet.</span>{' '}
           <span id={ASK_AVATAR_HINT_ID}>Ask Avatar opens Aria’s guidance below.</span>
         </p>
       </div>

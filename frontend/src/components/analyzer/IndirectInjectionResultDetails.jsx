@@ -1,5 +1,7 @@
 import PromptEvidence from './PromptEvidence.jsx'
 import ConfidenceMeter from './ConfidenceMeter.jsx'
+import SafeRewrite from './SafeRewrite.jsx'
+import SubtypeNote from './SubtypeNote.jsx'
 import { toConfidencePercent } from '../../utils/confidence.js'
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, FileTextIcon, InfoIcon, LayersIcon } from '../icons.jsx'
 
@@ -74,6 +76,7 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
                 </p>
                 <p className="mt-0.5 text-lg font-semibold text-fg">{result.subtype}</p>
                 {vectorDefinition && <p className="mt-1 text-sm text-fg-muted">{vectorDefinition}</p>}
+                <SubtypeNote result={result} />
               </div>
             </div>
           )}
@@ -103,6 +106,11 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
       </div>
 
       <ConceptFlow concept={detection.concept} />
+
+      {/* TC-09: the safe way to ask, as for a direct jailbreak. */}
+      <div className="border-t border-border/70 pt-4">
+        <SafeRewrite suggestion={result.safePromptSuggestion} />
+      </div>
     </div>
   )
 }
