@@ -50,7 +50,7 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 🔵 **Task 97** — TC-11, TC-12 — **ready** (Backend Tasks 63–64 merged).
 
-🟡 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. **TC-14 needs Backend Task 105** (learning progress API).
+🟡 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. TC-14 is unblocked: learning progress is saved per account (Backend Tasks 104, 105; Frontend Task 108).
 
 🟡 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
 

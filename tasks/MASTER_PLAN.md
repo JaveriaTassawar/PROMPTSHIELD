@@ -374,7 +374,7 @@ _Found by checking the built API against SDS §6.2 and the test cases. Numbered 
 ✅ Task 105 — Backend: Learning progress API — read and update `LearningProgress` (Task 49) per user — **TC-14 needs this** — **done** (2026-12-07). `GET /api/learning-progress` returns all 9 modules (Safe Prompting + one per sub-type) with the caller's status; `PUT /api/learning-progress/{module}` sets `not_started` / `in_progress` / `completed`. Unknown module → 404, nothing written. Reading creates no rows, so "opened" and "never opened" stay different. One row per user per module, updated in place; reopening clears the completion time. Timestamps are UTC with an explicit offset (avoids the Task 89 timezone bug). Caller-scoped, no `user_id` parameter. Module ids match `learningModules.js` — a test pins it. 14 new tests; 414 backend tests pass.
 🔵 Task 106 — Backend: `GET /api/report/{id}` — downloadable analysis report (decide the format, PDF or CSV, at the start)
 🔴 Task 107 — Frontend: wire logout to `POST /api/logout` — **needs Task 102**
-🔵 Task 108 — Frontend: Learning Hub reads `/api/tutorials` and the progress API instead of localStorage — **ready** (Tasks 104, 105 done)
+✅ Task 108 — Frontend: Learning Hub reads `/api/tutorials` and the progress API instead of localStorage — **done** (2026-12-07). The Learning Hub now loads its 9 modules from `GET /api/tutorials` and the user's progress from `GET /api/learning-progress`; ticking **Completed** saves to the account at once (un-ticking sets the module back to in progress), so progress follows the user to any browser — what TC-14 checks. If a save fails the tick is undone and a message says so; if progress can't load, the page says so and doesn't let changes appear to save. **XP is now a real number** (100 per completed module, from the backend). Removed the browser-only localStorage progress and the local module list; `learningModules.js` keeps just the category filters, and a backend test checks every tutorial category matches a filter. Lint + build clean; 423 backend tests pass.
 🔴 Task 109 — Frontend: "Download report" button — **needs Task 106**
 ✅ Task 110 — Frontend: disable or hide the Admin role controls until the backend supports role changes (Task 65 is list-only on purpose) — **done** (verified 2026-12-07: `RoleControl.jsx` was already disabled with the reason shown beside the table; Task 91 reworded the reason to say the backend is list-only on purpose).
 
@@ -386,7 +386,7 @@ _All prior tracks must be merged to main before this stage — the one part of t
 🔵 Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection classification — use real-world example prompts from the held-out test set, hand-picked to avoid explicit content) — **needs Task 56 merged** — **ready** (Task 56 merged)
 🟡 Task 96 — TC-08, TC-09, TC-10 (sub-type identification, safe prompt suggestion, avatar guidance)
 🔵 Task 97 — TC-11, TC-12 (simulation sandbox access, admin dashboard analytics) — **ready** (Tasks 63–64 merged in PR #33)
-🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — **TC-14 needs Task 105**
+🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — TC-14 unblocked (Tasks 104, 105, 108 done)
 🟡 Task 99 — Fix failing cases
 🟡 Task 100 — Finalize README
 🟡 Task 101 — Tag release for submission

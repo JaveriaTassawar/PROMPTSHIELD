@@ -175,7 +175,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 🔴 **Task 107** — Wire logout → `POST /api/logout`, then clear the stored token as today — **needs Backend Task 102**.
 
-🔵 **Task 108** — Learning Hub: load modules from `GET /api/tutorials` and progress from the learning progress API instead of `localStorage` — **ready** (Backend Tasks 104 and 105 done). Only `useLearningProgress` should need to change.
+✅ **Task 108** — Learning Hub: load modules from `GET /api/tutorials` and progress from the learning progress API instead of `localStorage` Only `useLearningProgress` should need to change. — **done** (2026-12-07). The Learning Hub now loads its 9 modules from `GET /api/tutorials` and the user's progress from `GET /api/learning-progress`; ticking **Completed** saves to the account at once (un-ticking sets the module back to in progress), so progress follows the user to any browser — what TC-14 checks. If a save fails the tick is undone and a message says so; if progress can't load, the page says so and doesn't let changes appear to save. **XP is now a real number** (100 per completed module, from the backend). Removed the browser-only localStorage progress and the local module list; `learningModules.js` keeps just the category filters, and a backend test checks every tutorial category matches a filter. Lint + build clean; 423 backend tests pass.
 
 🔴 **Task 109** — "Download report" button on an analysis result / history → `GET /api/report/{id}` — **needs Backend Task 106**.
 

@@ -183,24 +183,20 @@ def test_no_user_id_parameter_exists(client: TestClient) -> None:
 # --- the frontend contract -----------------------------------------------------
 
 
-def test_module_ids_match_the_frontend() -> None:
-    """learningModules.js builds ids as 'safe-prompting' plus each sub-type
-    lower-cased with hyphens. Checks the frontend still does that, and that
-    both sides name the same sub-types."""
-    root = Path(__file__).resolve().parents[2] / "frontend" / "src" / "config"
-    modules = root / "learningModules.js"
-    detection = root / "detection.js"
-    if not modules.is_file() or not detection.is_file():
+def test_tutorial_categories_match_the_frontend_filters() -> None:
+    """Since Task 108 the Learning Hub takes its modules from
+    GET /api/tutorials and filters them by `category`. The filters are
+    built from the class labels in frontend detection.js, so every
+    category the backend sends must be one of those labels -- otherwise
+    a module would vanish under every filter except All."""
+    detection = Path(__file__).resolve().parents[2] / "frontend" / "src" / "config" / "detection.js"
+    if not detection.is_file():
         pytest.skip("frontend not present in this checkout")
 
-    source = modules.read_text(encoding="utf-8")
-    assert "id: 'safe-prompting'" in source
-    assert "subtype.toLowerCase().replaceAll(' ', '-')" in source
+    labels = set(re.findall(r"label: '([^']+)'", detection.read_text(encoding="utf-8")))
 
-    from app.models.subtype import SUBTYPE_NAMES
+    from app.services.tutorials import TUTORIALS
 
-    taxonomy = detection.read_text(encoding="utf-8")
-    for name in SUBTYPE_NAMES:
-        assert f"'{name}'" in taxonomy, f"frontend taxonomy is missing {name!r}"
-    assert len(MODULE_IDS) == 1 + len(SUBTYPE_NAMES)
+    categories = {module["category"] for module in TUTORIALS}
+    assert categories <= labels, categories - labels
     assert all(re.fullmatch(r"[a-z-]+", m) for m in MODULE_IDS)
