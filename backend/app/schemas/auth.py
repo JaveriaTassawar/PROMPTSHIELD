@@ -146,3 +146,9 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in_minutes: int
     user: UserResponse
+
+
+class LogoutResponse(BaseModel):
+    """Body of POST /api/logout (Task 102)."""
+
+    detail: str = "Logged out."

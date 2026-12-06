@@ -39,6 +39,7 @@ FOUR DECISIONS:
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -51,6 +52,8 @@ CLAIM_SUBJECT = "sub"
 CLAIM_ROLE = "role"
 CLAIM_EXPIRY = "exp"
 CLAIM_ISSUED_AT = "iat"
+# A unique id per token, so logout can revoke exactly this one (Task 102).
+CLAIM_TOKEN_ID = "jti"
 
 
 def create_access_token(
@@ -73,6 +76,7 @@ def create_access_token(
         CLAIM_ROLE: role,
         CLAIM_ISSUED_AT: now,
         CLAIM_EXPIRY: now + timedelta(minutes=minutes),
+        CLAIM_TOKEN_ID: uuid.uuid4().hex,
     }
 
     return jwt.encode(

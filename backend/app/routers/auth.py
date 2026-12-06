@@ -34,17 +34,23 @@ THREE DECISIONS:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import bearer_scheme, get_current_user
 from app.core.security import hash_password, verify_password
-from app.core.tokens import create_access_token
+from app.core.tokens import CLAIM_EXPIRY, CLAIM_TOKEN_ID, create_access_token, decode_token
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 from app.schemas.auth import (
+    LogoutResponse,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -200,3 +206,40 @@ def profile(user: User = Depends(get_current_user)) -> User:
     require_roles("admin").
     """
     return user
+
+
+@router.post(
+    "/logout",
+    response_model=LogoutResponse,
+    responses={401: {"description": "Missing, invalid or already logged-out token"}},
+)
+def logout(
+    user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> LogoutResponse:
+    """Revoke the token this request was made with.
+
+    Task 102. Without this, logging out only made the browser forget the
+    token -- a copy kept working until it expired. get_current_user has
+    already verified the token (and refused one logged out before), so
+    its claims are known to be good here.
+
+    Only this token is revoked, so other devices stay signed in. Expired
+    revocations are pruned on the way, since an expired token is refused
+    anyway.
+    """
+    claims = decode_token(credentials.credentials)
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    expires_at = datetime.fromtimestamp(claims[CLAIM_EXPIRY], tz=timezone.utc).replace(tzinfo=None)
+
+    db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now_utc))
+    db.add(
+        RevokedToken(
+            jti=claims[CLAIM_TOKEN_ID],
+            user_id=user.user_id,
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+    return LogoutResponse()
