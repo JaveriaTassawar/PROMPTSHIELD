@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 #
 # `organization` is not in the plan's Task 55 list but IS offered by
 # frontend/src/pages/RegisterPage.jsx. Without it, a user choosing
-# "Organization" in the live form gets a 422 from a CHECK constraint. Added
+# "Organization" in the live form gets a 400 from a CHECK constraint. Added
 # here rather than removed there, because the frontend option is a product
 # decision and the backend list was an implementation detail.
 USER_ROLES = ("student", "developer", "researcher", "organization", "admin")

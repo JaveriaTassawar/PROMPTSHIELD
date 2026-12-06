@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Task 42 stores prompt_text as Text with no length cap, because real
 # attacks reach ~3,900 tokens. The cap belongs here instead: rejecting
-# oversized input with 422 at the edge beats a 500 from the database, and
+# oversized input with 400 at the edge beats a 500 from the database, and
 # beats spending GPU time tokenising something absurd.
 #
 # 20,000 characters is roughly 5,000 tokens -- comfortably above the

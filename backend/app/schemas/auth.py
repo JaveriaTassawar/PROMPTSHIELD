@@ -57,7 +57,7 @@ class RegisterRequest(BaseModel):
     def _password_fits_bcrypt(cls, value: str) -> str:
         """Reject before hashing rather than let bcrypt truncate.
 
-        Returns 422 from the API instead of a 500 from the hasher, and
+        Returns 400 from the API instead of a 500 from the hasher, and
         the user learns the real reason.
         """
         encoded = value.encode("utf-8")
@@ -80,7 +80,7 @@ class RegisterRequest(BaseModel):
         path in Task 55, never through a public form.
 
         Checked here as well as by the database CHECK so an unknown role
-        is a 422 naming the valid values rather than a 500.
+        is a 400 naming the valid values rather than a 500.
         """
         if value not in SELF_ASSIGNABLE_ROLES:
             raise ValueError(
@@ -119,7 +119,7 @@ class LoginRequest(BaseModel):
 
     No length or format validation beyond "present". A login must not
     reveal what the password rules are, and rejecting a wrong-shaped
-    password with 422 instead of 401 tells an attacker their guess was
+    password with 400 instead of 401 tells an attacker their guess was
     not even a candidate -- which narrows the search space for free.
     """
 

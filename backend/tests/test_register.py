@@ -99,12 +99,12 @@ def test_oversized_password_is_rejected_not_truncated(
     client: TestClient,
 ) -> None:
     """bcrypt ignores bytes past 72, so two long passwords sharing a
-    prefix would unlock each other. Rejected with 422 instead."""
+    prefix would unlock each other. Rejected with 400 instead."""
     response = client.post(
         "/api/register", json=dict(VALID, password="x" * (MAX_PASSWORD_BYTES + 1))
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert "72" in str(response.json())
 
 
@@ -117,20 +117,20 @@ def test_password_at_the_limit_is_accepted(client: TestClient) -> None:
 
 def test_short_password_is_rejected(client: TestClient) -> None:
     response = client.post("/api/register", json=dict(VALID, password="short"))
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_invalid_email_is_rejected(client: TestClient) -> None:
     response = client.post("/api/register", json=dict(VALID, email="not-an-email"))
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
-def test_unknown_role_is_rejected_with_422(client: TestClient) -> None:
-    """422 naming the valid roles, rather than a 500 from the database
+def test_unknown_role_is_rejected_with_400(client: TestClient) -> None:
+    """400 naming the valid roles, rather than a 500 from the database
     CHECK constraint."""
     response = client.post("/api/register", json=dict(VALID, role="superuser"))
 
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert "student" in str(response.json())
 
 
@@ -143,7 +143,7 @@ def test_role_defaults_to_student(client: TestClient) -> None:
 
 def test_blank_name_is_rejected(client: TestClient) -> None:
     response = client.post("/api/register", json=dict(VALID, name="   "))
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_name_is_stripped(client: TestClient) -> None:
@@ -180,7 +180,7 @@ def test_cannot_self_register_as_admin(client: TestClient) -> None:
     """
     response = client.post("/api/register", json=dict(VALID, role="admin"))
 
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert "admin" not in response.json()["detail"][0]["msg"]
 
 

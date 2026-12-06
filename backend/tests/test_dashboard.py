@@ -310,8 +310,8 @@ def test_every_day_in_the_window_appears(
 
 
 def test_window_is_bounded(client: TestClient, token: str) -> None:
-    assert client.get("/api/dashboard?days=0", headers=auth(token)).status_code == 422
-    assert client.get("/api/dashboard?days=91", headers=auth(token)).status_code == 422
+    assert client.get("/api/dashboard?days=0", headers=auth(token)).status_code == 400
+    assert client.get("/api/dashboard?days=91", headers=auth(token)).status_code == 400
 
 
 # --- the frontend contract -------------------------------------------------

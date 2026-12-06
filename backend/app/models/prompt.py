@@ -15,7 +15,7 @@ FOUR DECISIONS:
    practical ceiling on any of the three backends.
 
    No length cap is enforced here on purpose -- the API layer (Task 56)
-   should reject oversized input with a 422 before it reaches the database,
+   should reject oversized input with a 400 before it reaches the database,
    where the error would be a 500 instead.
 
 2. THE USER FK IS ondelete="SET NULL", AND user_id IS NULLABLE.

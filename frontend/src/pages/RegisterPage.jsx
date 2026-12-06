@@ -101,7 +101,7 @@ function RegisterPage() {
       setStatus('success')
       navigate('/dashboard', { replace: true })
     } catch (error) {
-      // 409 means the email is taken; 422 carries a field message such
+      // 409 means the email is taken; 400 carries a field message such
       // as a too-short password. errorMessage() unwraps both -- the
       // backend returns 409 rather than 400 precisely so this case can
       // be told apart from a validation failure.

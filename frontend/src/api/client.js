@@ -81,14 +81,14 @@ api.interceptors.response.use(
 // Turns an axios error into something safe to show a user.
 //
 // The backend sends { detail: "..." } for its own errors and a Pydantic
-// array for 422s. Rendering the raw object would print "[object Object]"
+// array for validation errors (400, per SDS §6.4). Rendering the raw object would print "[object Object]"
 // into the UI, and rendering a stack trace would leak internals.
 export function errorMessage(error, fallback = 'Something went wrong. Please try again.') {
   const detail = error?.response?.data?.detail
 
   if (typeof detail === 'string') return detail
 
-  // Pydantic 422: [{ loc: [...], msg: "...", type: "..." }]
+  // Validation error (400): [{ loc: [...], msg: "...", type: "..." }]
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0]
     if (typeof first?.msg === 'string') {

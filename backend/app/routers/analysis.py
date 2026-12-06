@@ -85,7 +85,7 @@ UNAVAILABLE_DETAIL = (
     status_code=status.HTTP_200_OK,
     responses={
         401: {"description": "Missing or invalid token"},
-        422: {"description": "Empty prompt, or longer than the limit"},
+        400: {"description": "Empty prompt, or longer than the limit"},
         503: {"description": UNAVAILABLE_DETAIL},
     },
 )
@@ -210,7 +210,7 @@ def analyze_prompt(
     responses={
         401: {"description": "Missing or invalid token"},
         404: {"description": "promptId does not belong to the caller"},
-        422: {"description": "Unknown classification, or prompt too long"},
+        400: {"description": "Unknown classification, or prompt too long"},
     },
 )
 def safe_prompt(
@@ -241,7 +241,7 @@ def safe_prompt(
         )
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
@@ -292,7 +292,7 @@ def safe_prompt(
     responses={
         401: {"description": "Missing or invalid token"},
         404: {"description": "promptId does not belong to the caller"},
-        422: {"description": "Unknown classification"},
+        400: {"description": "Unknown classification"},
     },
 )
 def avatar_guide(
@@ -322,7 +322,7 @@ def avatar_guide(
         )
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
