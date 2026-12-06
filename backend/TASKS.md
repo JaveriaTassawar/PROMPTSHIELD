@@ -589,6 +589,8 @@ _Recent activity truncates prompt text to 80 chars — a 3,900-token attack must
 
 _A test parses `mocks/dashboard.js` and asserts the response covers every field the page renders._
 
-🟡 **Task 65** — `GET /api/admin/users` — **403 for non-admin**, driven by the Task 55 role dependency.
+✅ **Task 65** — `GET /api/admin/users` — **403 for non-admin**, driven by the Task 55 role dependency. — **done**
 
-🟡 **Task 66** — Confirm error status codes across the API against SDS §6.4: 200, 201, 400, 401, 403, 404, 500.
+_379 backend tests pass (20 for this endpoint). Gated by `require_admin`, which re-reads the role from the database, so a demoted admin loses access on the next request, not at token expiry. Unauthenticated → 401, non-admin or deactivated → 403. Reuses `UserResponse`, so no password hash can leak. Paginated (`limit` ≤ 100, `offset`), ordered `created_at, user_id` so same-second signups never skip or repeat between pages. Filters: `role` (an unknown role is a **422**, not silently ignored — a typo must not return every user as if filtered) and `active_only`. Response `{users, total, limit, offset, hasMore}` — `users` matches the shape `frontend/src/mocks/admin.js` already renders. **Deliberately no role change, password reset or delete** — those need an audit trail first._
+
+🔵 **Task 66** — Confirm error status codes across the API against SDS §6.4: 200, 201, 400, 401, 403, 404, 500.
