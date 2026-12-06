@@ -26,3 +26,11 @@ export async function scanTurn(slug, turnPosition) {
   const { data } = await api.post('/api/simulate-attack', { scenarioSlug: slug, turnPosition })
   return data
 }
+
+// A learner's own test prompt for a scenario (TC-11). Classified by the real
+// model and answered, never recorded against a turn or scored.
+//   -> { kind: 'test_prompt', classification, subtype, confidenceScore, expected, caught }
+export async function testPrompt(slug, prompt) {
+  const { data } = await api.post('/api/simulate-attack', { scenarioSlug: slug, prompt })
+  return data
+}

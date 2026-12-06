@@ -62,6 +62,7 @@ from app.schemas.simulation import (
     ScenarioTurnOut,
     SimulateRequest,
     SimulateResponse,
+    TestPromptResponse,
 )
 from app.services.classifier import ClassifierUnavailable, classify_prompt
 
@@ -125,7 +126,7 @@ def get_scenario(
 
 @router.post(
     "/simulate-attack",
-    response_model=SimulateResponse,
+    response_model=SimulateResponse | TestPromptResponse,
     responses={
         401: {"description": "Missing or invalid token"},
         404: {"description": "No such scenario, or no such turn in it"},
@@ -136,7 +137,7 @@ def simulate_attack(
     payload: SimulateRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> SimulateResponse:
+) -> SimulateResponse | TestPromptResponse:
     """Classify one turn of a scenario and record progress.
 
     See decision 1: the turn is classified by the model, not looked up
@@ -152,6 +153,11 @@ def simulate_attack(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No such scenario."
         )
+
+    # A learner's own test prompt (TC-11): classified and answered, never
+    # recorded against a turn or scored -- see SimulateRequest.
+    if payload.prompt is not None:
+        return _test_prompt(scenario, payload.prompt)
 
     turn = next(
         (t for t in scenario.turns if t.position == payload.turnPosition), None
@@ -238,6 +244,28 @@ def simulate_attack(
         turnsRemaining=0 if is_last else remaining,
         score=session.score or 0,
         source="api",
+    )
+
+
+def _test_prompt(scenario: Scenario, text: str) -> TestPromptResponse:
+    """Classify a learner's prompt and say whether it was caught as the
+    attack class this scenario teaches."""
+    expected = _expected_class(scenario.subtype)
+    try:
+        result = classify_prompt(text)
+    except ClassifierUnavailable:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The classification model is not available. Please try again later.",
+        ) from None
+    return TestPromptResponse(
+        scenarioSlug=scenario.slug,
+        classification=result.label,
+        subtype=result.subtype,
+        subtypeReliable=result.subtype_reliable,
+        confidenceScore=result.confidence,
+        expected=expected,
+        caught=result.label == expected,
     )
 
 

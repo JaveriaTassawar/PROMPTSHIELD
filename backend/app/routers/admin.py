@@ -44,8 +44,9 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import require_admin
 from app.models.user import USER_ROLES, User
-from app.schemas.admin import AdminUserListResponse
+from app.schemas.admin import AdminAnalyticsResponse, AdminUserListResponse
 from app.schemas.auth import UserResponse
+from app.services import stats
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -109,4 +110,36 @@ def list_users(
         limit=limit,
         offset=offset,
         hasMore=(offset + len(rows)) < total,
+    )
+
+
+@router.get(
+    "/analytics",
+    response_model=AdminAnalyticsResponse,
+    responses={
+        401: {"description": "Missing or invalid token"},
+        403: {"description": "Caller is not an admin"},
+    },
+)
+def system_analytics(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> AdminAnalyticsResponse:
+    """Prompt statistics, attack counts and severity metrics across every
+    user -- what SDS test case TC-12 expects an admin to see.
+
+    Same gate as the users list: the role is re-read from the database,
+    so a demoted admin is refused on the next request.
+    """
+    by_class = stats.counts_by_class(db)
+    return AdminAnalyticsResponse(
+        totalUsers=db.scalar(select(func.count()).select_from(User)) or 0,
+        activeUsers=db.scalar(select(func.count()).select_from(User).where(User.is_active.is_(True))) or 0,
+        totalPrompts=stats.total_prompts(db),
+        totalAnalyses=stats.total_analyses(db),
+        totalAttacks=sum(count for label, count in by_class.items() if label != "Safe"),
+        countsByClass=by_class,
+        countsBySubtype=stats.counts_by_subtype(db),
+        countsBySeverity=stats.counts_by_severity(db),
+        avgResponseTimeMs=stats.average_latency_ms(db),
     )

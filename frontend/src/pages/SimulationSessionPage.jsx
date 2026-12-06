@@ -10,6 +10,7 @@ import ObjectiveBanner from '../components/simulation/ObjectiveBanner.jsx'
 import SessionControls from '../components/simulation/SessionControls.jsx'
 import SimulationHeader from '../components/simulation/SimulationHeader.jsx'
 import SimulationProgress from '../components/simulation/SimulationProgress.jsx'
+import TestPromptPanel from '../components/simulation/TestPromptPanel.jsx'
 import TranscriptPanel from '../components/simulation/TranscriptPanel.jsx'
 import { findDetectionClass } from '../config/detection.js'
 import { TURN_ROLES } from '../config/simulation.js'
@@ -102,6 +103,7 @@ function SimulationSessionPage() {
                   sendRef={sendRef}
                 />
               )}
+              <TestPromptPanel scenarioId={scenarioId} expectedLabel={scenario.detection.label} />
             </div>
 
             <aside className="hidden lg:col-span-2 lg:block">

@@ -44,6 +44,7 @@ function toStats(raw) {
       .sort((a, b) => b.count - a.count),
     frequency: Array.isArray(raw.attackFrequency) ? raw.attackFrequency.map(toPoint) : null,
     avgResponseTimeMs: typeof raw.avgResponseTimeMs === 'number' ? raw.avgResponseTimeMs : null,
+    severity: raw.countsBySeverity && typeof raw.countsBySeverity === 'object' ? raw.countsBySeverity : null,
   }
 }
 

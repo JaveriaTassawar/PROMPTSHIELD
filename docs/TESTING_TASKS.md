@@ -48,9 +48,9 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 96** — TC-08, TC-09, TC-10 — **done** (2026-12-07). **All pass after 2 defects were fixed.** D-06 (**TC-09 failed first**): Get Safe Rewrite was permanently disabled although the backend has produced suggestions since Task 59 — now it reveals "How to ask this safely" on both attack results. D-05: the sub-type was shown as plainly as the main class and the `subtypeReliable` flag was ignored — now its own confidence and a low-reliability label are shown. TC-10: Aria's explanation and recommendations are shown after every detection, with a built-in fallback. Sub-type model accuracy quoted from Task 34 (checkpoint not on the test machine). Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 97** — TC-11, TC-12 — **ready** (Backend Tasks 63–64 merged).
+✅ **Task 97** — TC-11, TC-12 — **done** (2026-12-07). **Both failed first and pass after 2 defects were fixed.** D-07 (TC-11): the sandbox's Test prompt box was disabled and `simulate-attack` took only scripted turns, although SDS 6.2 lists "Scenario ID, Prompt" — learners can now test their own prompt and see whether it was caught (never recorded or scored). D-08 (TC-12): no system-wide admin analytics and no severity metrics anywhere — added admin-only `GET /api/admin/analytics` with severity counts, shown on the Admin panel, and severity on users' Analytics. Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🟡 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. TC-14 is unblocked: learning progress is saved per account (Backend Tasks 104, 105; Frontend Task 108).
+🔵 **Task 98** — TC-13, TC-14, TC-15 — persistence, learning progress, response time under load. TC-14 is unblocked: learning progress is saved per account (Backend Tasks 104, 105; Frontend Task 108).
 
 🟡 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
 

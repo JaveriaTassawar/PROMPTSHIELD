@@ -385,8 +385,8 @@ _All prior tracks must be merged to main before this stage — the one part of t
 ✅ Task 94 — TC-03, TC-04 (login success + invalid credentials) — **done** (both pass, no defects; results in `docs/TEST_RESULTS.md`)
 ✅ Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection) — **done** (14/14 real held-out prompts correct on the real model; D-04 fixed: attack results now show confidence and severity; results in `docs/TEST_RESULTS.md`)
 ✅ Task 96 — TC-08, TC-09, TC-10 (sub-type, safe prompt suggestion, avatar guidance) — **done** (all pass after fixing D-05, sub-type shown without its confidence or reliability, and D-06, Get Safe Rewrite permanently disabled — TC-09 failed first; results in `docs/TEST_RESULTS.md`)
-🔵 Task 97 — TC-11, TC-12 (simulation sandbox access, admin dashboard analytics) — **ready** (Tasks 63–64 merged in PR #33)
-🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — TC-14 unblocked (Tasks 104, 105, 108 done)
+✅ Task 97 — TC-11, TC-12 (simulation sandbox, admin dashboard analytics) — **done** (both failed first; fixed D-07, sandbox now accepts the learner's own test prompts, and D-08, admin system analytics with severity metrics added; results in `docs/TEST_RESULTS.md`)
+🔵 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — TC-14 unblocked (Tasks 104, 105, 108 done)
 🟡 Task 99 — Fix failing cases
 🟡 Task 100 — Finalize README
 🟡 Task 101 — Tag release for submission

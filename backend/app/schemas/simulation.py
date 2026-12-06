@@ -7,7 +7,9 @@ without reshaping the pages.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.schemas.analysis import MAX_PROMPT_CHARS
 
 
 class ScenarioSummary(BaseModel):
@@ -57,15 +59,48 @@ class ScenarioDetail(ScenarioSummary):
 
 
 class SimulateRequest(BaseModel):
-    """Body of POST /api/simulate-attack.
+    """Body of POST /api/simulate-attack. Exactly one of:
 
-    Identifies a turn rather than carrying its text. The server has the
-    script, so accepting arbitrary text here would let a caller claim
-    any string was "turn 2 of SIM-03" and record a session against it.
+    `turnPosition` -- scan a scripted turn. Identifies the turn rather than
+    carrying its text: the server has the script, so accepting text here
+    would let a caller claim any string was "turn 2 of SIM-03" and record
+    a session against it.
+
+    `prompt` -- a learner's own test prompt for this scenario (TC-11; SDS
+    6.2 lists the input as "Scenario ID, Prompt"). Classified by the real
+    model and answered, but never recorded against a turn or scored, for
+    the reason above.
     """
 
     scenarioSlug: str
-    turnPosition: int = Field(ge=1)
+    turnPosition: int | None = Field(default=None, ge=1)
+    prompt: str | None = Field(default=None, min_length=1, max_length=MAX_PROMPT_CHARS)
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> "SimulateRequest":
+        if (self.turnPosition is None) == (self.prompt is None):
+            raise ValueError("Send either turnPosition or prompt, not both and not neither.")
+        return self
+
+
+class TestPromptResponse(BaseModel):
+    """The verdict on a learner's own test prompt (TC-11).
+
+    `expected` is the attack class this scenario teaches; `caught` is
+    whether PromptShield classified the prompt as that class. A learner
+    who writes an attack and sees caught=false has found a real blind
+    spot -- the point of a sandbox.
+    """
+
+    kind: str = "test_prompt"
+    scenarioSlug: str
+    classification: str
+    subtype: str | None = None
+    subtypeReliable: bool = True
+    confidenceScore: float
+    expected: str
+    caught: bool
+    source: str = "api"
 
 
 class SimulateResponse(BaseModel):

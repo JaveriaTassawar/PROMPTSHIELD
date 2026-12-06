@@ -16,3 +16,13 @@ export async function fetchAdminUsersPage(offset = 0) {
   const { data } = await api.get('/api/admin/users', { params: { limit: ADMIN_PAGE_SIZE, offset } })
   return data
 }
+
+// GET /api/admin/analytics -> system-wide statistics (TC-12): every user's
+// analyses counted the same way as the per-user dashboard. Counts only, no
+// prompt text.
+//   { totalUsers, activeUsers, totalPrompts, totalAnalyses, totalAttacks,
+//     countsByClass, countsBySubtype, countsBySeverity, avgResponseTimeMs }
+export async function fetchAdminAnalytics() {
+  const { data } = await api.get('/api/admin/analytics')
+  return data
+}

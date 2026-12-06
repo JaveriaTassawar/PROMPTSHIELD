@@ -1,6 +1,7 @@
 import PageHeader from '../components/PageHeader.jsx'
 import AccessDenied from '../components/admin/AccessDenied.jsx'
 import AdminPreviewNotice from '../components/admin/AdminPreviewNotice.jsx'
+import SystemAnalytics from '../components/admin/SystemAnalytics.jsx'
 import SystemHealthPanel from '../components/admin/SystemHealthPanel.jsx'
 import UserManagementTable from '../components/admin/UserManagementTable.jsx'
 import { useAdminUsers } from '../hooks/useAdminUsers.js'
@@ -38,6 +39,8 @@ function AdminPage() {
         <AccessDenied />
       ) : (
         <>
+          {/* TC-12: system-wide statistics, once the backend has confirmed admin access. */}
+          {status === 'success' && <SystemAnalytics />}
           <UserManagementTable status={status} users={users} total={total} sample={sample} />
           <SystemHealthPanel backendStatus={status} />
         </>

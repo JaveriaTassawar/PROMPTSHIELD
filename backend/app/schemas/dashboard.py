@@ -76,6 +76,8 @@ class DashboardResponse(BaseModel):
     # zero-count row, and it will genuinely be 0 here -- the sub-type
     # model never predicts it (ML Task 34).
     countsBySubtype: dict[str, int] = Field(default_factory=dict)
+    # Low / Medium / High / Critical, zeros included (TC-12).
+    countsBySeverity: dict[str, int] = Field(default_factory=dict)
 
     attackFrequency: list[ActivityPoint] = Field(default_factory=list)
     recentActivity: list[RecentAnalysis] = Field(default_factory=list)

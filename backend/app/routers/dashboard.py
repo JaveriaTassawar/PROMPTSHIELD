@@ -51,6 +51,7 @@ from app.models.prompt import Prompt
 from app.models.simulation import SimulationSession
 from app.models.subtype import SUBTYPE_NAMES, AttackSubtype
 from app.models.user import User
+from app.services.stats import counts_by_severity
 from app.schemas.dashboard import (
     ActivityPoint,
     DashboardResponse,
@@ -232,6 +233,7 @@ def dashboard(
         totalPrompts=total_prompts,
         countsByClass=counts_by_class,
         countsBySubtype=counts_by_subtype,
+        countsBySeverity=counts_by_severity(db, user.user_id),
         attackFrequency=activity,
         recentActivity=recent,
         avgResponseTimeMs=(

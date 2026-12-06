@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.jsx'
 import AttackFrequencyChart from '../components/analytics/AttackFrequencyChart.jsx'
 import MetricTile from '../components/analytics/MetricTile.jsx'
 import SampleDataBanner from '../components/analytics/SampleDataBanner.jsx'
+import SeverityBreakdown from '../components/analytics/SeverityBreakdown.jsx'
 import SubtypeBreakdownTable from '../components/analytics/SubtypeBreakdownTable.jsx'
 import { OFFLINE_MODEL_ACCURACY, formatAccuracy } from '../config/modelMetrics.js'
 import { findNavItem } from '../config/navigation.js'
@@ -85,6 +86,8 @@ function AnalyticsPage() {
       </section>
 
       <AttackFrequencyChart frequency={stats?.frequency ?? null} loading={loading} sample={sample} />
+
+      <SeverityBreakdown counts={stats?.severity ?? null} title="Your analyses by severity" loading={loading} />
 
       <SubtypeBreakdownTable
         subtypes={stats?.subtypes ?? null}
