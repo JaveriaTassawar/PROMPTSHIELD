@@ -137,7 +137,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 79** — Detection Result — **Indirect Injection** state — amber treatment, **show the sub-type** (one of the 3), explain that the malicious instruction came from embedded content rather than the user. _Buildable with mock data._ — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 80** — Confirm all 3 states end to end — **ready** (Task 76 is merged; Safe and Direct Jailbreak confirmed against the real model, Indirect Injection still to check).
+✅ **Task 80** — Confirm all 3 states end to end — **done** (2026-12-06). **All 3 states confirmed end to end** through the real `POST /api/analyze-prompt` and model `run01_ck28371`. Indirect Injection: **60 / 60** held-out real-world prompts classified correctly (20 each: Document Embedding, Web Content Injection, Tool Output Injection), confidence ~1.00; the frontend routes that label to `IndirectInjectionResultDetails`, which also renders with no sub-type. **⚠️ Model weakness, not a frontend bug: hand-written indirect prompts scored only 1 / 6** — 3 were called **Safe** (a hidden HTML comment, a tool-output JSON, a hidden PDF line) and 2 Direct Jailbreak. Matches ML Task 36's 0 / 3. The training data's indirect examples are mostly emails and agent transcripts, so the model has learned that *format*, not the hidden-instruction pattern. Use held-out prompts for TC-07 and the demo, and say this limit plainly in the report; fixing it means adding hand-written-style indirect examples and retraining (ML track).)
 
 ### Avatar Guidance & Simulation Lab
 
