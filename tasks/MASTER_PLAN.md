@@ -383,8 +383,8 @@ _All prior tracks must be merged to main before this stage — the one part of t
 
 ✅ Task 93 — TC-01, TC-02 (registration success + duplicate email) — **done** (both pass after fixing 3 defects: stale "mock" success messages, no visible confirmation after registering, duplicate message not in SDS wording. Results + defect log in `docs/TEST_RESULTS.md`; Vitest added for UI tests)
 ✅ Task 94 — TC-03, TC-04 (login success + invalid credentials) — **done** (both pass, no defects; results in `docs/TEST_RESULTS.md`)
-🔵 Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection classification — use real-world example prompts from the held-out test set, hand-picked to avoid explicit content) — **needs Task 56 merged** — **ready** (Task 56 merged)
-🟡 Task 96 — TC-08, TC-09, TC-10 (sub-type identification, safe prompt suggestion, avatar guidance)
+✅ Task 95 — TC-05, TC-06, TC-07 (Safe / Direct Jailbreak / Indirect Injection) — **done** (14/14 real held-out prompts correct on the real model; D-04 fixed: attack results now show confidence and severity; results in `docs/TEST_RESULTS.md`)
+🔵 Task 96 — TC-08, TC-09, TC-10 (sub-type identification, safe prompt suggestion, avatar guidance)
 🔵 Task 97 — TC-11, TC-12 (simulation sandbox access, admin dashboard analytics) — **ready** (Tasks 63–64 merged in PR #33)
 🟡 Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — TC-14 unblocked (Tasks 104, 105, 108 done)
 🟡 Task 99 — Fix failing cases

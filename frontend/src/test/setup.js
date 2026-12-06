@@ -9,3 +9,8 @@ afterEach(() => cleanup())
 if (!window.matchMedia) {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
 }
+
+// jsdom does not implement scrolling; the Analyzer scrolls its result into view.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}

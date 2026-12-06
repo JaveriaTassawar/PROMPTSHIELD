@@ -112,6 +112,13 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
           </div>
           <h3 className={`mt-1 text-2xl leading-tight font-bold tracking-tight sm:text-3xl ${verdict.text}`}>{detection.label}</h3>
           <p className="mt-1.5 text-sm text-fg-muted">{detection.description}</p>
+          {/* D-04: the API returns a severity for every result; show it. */}
+          {result.severity && (
+            <p className="mt-2 text-sm">
+              <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Severity</span>{' '}
+              <span className="font-medium text-fg">{result.severity}</span>
+            </p>
+          )}
           {result.subtype && !details?.showsSubtype && (
             <p className="mt-2 text-sm">
               <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Sub-type</span>{' '}

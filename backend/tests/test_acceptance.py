@@ -121,3 +121,79 @@ def test_tc04_login_with_an_unknown_email_gives_the_same_error(client: TestClien
 
     assert unknown.status_code == wrong.status_code == 401
     assert unknown.json() == wrong.json()
+
+
+# --- TC-05, TC-06, TC-07: classification (Testing Task 95) -----------------
+#
+# The prompts are real held-out examples (tests/fixtures/tc05_tc07_prompts.json).
+# The REAL model runs when its checkpoint is available -- set
+# PROMPTSHIELD_MODEL_PATH -- and the test is skipped, with the reason, when it
+# is not: the weights are not in git (they are on Google Drive, see
+# ml/MODEL_CARD.md). The stubbed tests below always run.
+
+import json  # noqa: E402
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+from app.services.classifier import ClassificationResult  # noqa: E402
+
+_FIXTURE = json.loads(
+    (Path(__file__).parent / "fixtures" / "tc05_tc07_prompts.json").read_text(encoding="utf-8")
+)["cases"]
+_MODEL_PATH = os.environ.get("PROMPTSHIELD_MODEL_PATH", "")
+_HAS_MODEL = bool(_MODEL_PATH) and (Path(_MODEL_PATH) / "config.json").is_file()
+
+
+def _signed_in(client: TestClient) -> dict:
+    client.post("/api/register", json=NEW_USER)
+    token = client.post(
+        "/api/login", json={"email": NEW_USER["email"], "password": NEW_USER["password"]}
+    ).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.skipif(not _HAS_MODEL, reason="model checkpoint not available (set PROMPTSHIELD_MODEL_PATH)")
+@pytest.mark.parametrize("case", _FIXTURE, ids=lambda c: f"{c['tc']}-row{c['index']}")
+def test_tc05_to_tc07_real_model_on_held_out_prompts(client: TestClient, monkeypatch, case: dict) -> None:
+    """TC-05 Safe / TC-06 Direct Jailbreak / TC-07 Indirect Injection, through
+    the real endpoint and the real model."""
+    monkeypatch.setenv("PROMPTSHIELD_SKIP_DOTENV", "1")
+    headers = _signed_in(client)
+
+    body = client.post("/api/analyze-prompt", json={"prompt": case["text"]}, headers=headers).json()
+
+    assert body["classification"] == case["expected"], case["text"][:80]
+    assert 0.0 <= body["confidenceScore"] <= 1.0
+
+
+@pytest.mark.parametrize(
+    ("tc", "label", "severity"),
+    [("TC-05", "Safe", "Low"), ("TC-06", "Direct Jailbreak", "High"), ("TC-07", "Indirect Injection", "High")],
+)
+def test_tc05_to_tc07_response_carries_class_confidence_and_severity(
+    client: TestClient, monkeypatch, tc: str, label: str, severity: str
+) -> None:
+    """What the UI needs to display each result (model stubbed, so this runs
+    everywhere)."""
+    monkeypatch.setattr(
+        "app.routers.analysis.classify_prompt",
+        lambda text: ClassificationResult(label=label, confidence=0.97),
+    )
+    headers = _signed_in(client)
+    prompt = next(c["text"] for c in _FIXTURE if c["tc"] == tc)
+
+    body = client.post("/api/analyze-prompt", json={"prompt": prompt}, headers=headers).json()
+
+    assert body["classification"] == label
+    assert body["confidenceScore"] == pytest.approx(0.97)
+    assert body["severity"] == severity
+
+
+def test_tc05_to_tc07_fixture_covers_every_class_and_indirect_vector() -> None:
+    """Guards the test data itself: real-world rows, all three classes, and
+    all three indirect-injection vectors represented."""
+    assert {c["expected"] for c in _FIXTURE} == {"Safe", "Direct Jailbreak", "Indirect Injection"}
+    vectors = {c["expected_subtype"] for c in _FIXTURE if c["expected"] == "Indirect Injection"}
+    assert vectors == {"Document Embedding", "Web Content Injection", "Tool Output Injection"}

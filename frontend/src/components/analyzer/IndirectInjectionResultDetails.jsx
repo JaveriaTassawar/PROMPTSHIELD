@@ -1,4 +1,6 @@
 import PromptEvidence from './PromptEvidence.jsx'
+import ConfidenceMeter from './ConfidenceMeter.jsx'
+import { toConfidencePercent } from '../../utils/confidence.js'
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, FileTextIcon, InfoIcon, LayersIcon } from '../icons.jsx'
 
 // Indirect Injection detail beneath the shared ResultSummary (Task 79): the
@@ -76,6 +78,8 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
             </div>
           )}
 
+          {/* D-04: attack results now show the model's confidence too. */}
+          <ConfidenceMeter percent={toConfidencePercent(result.confidenceScore)} variant={detection.variant} />
           <div className="animate-fade-up" style={{ animationDelay: '350ms' }}>
             <h3 className="text-sm font-semibold text-fg">{explanation.title}</h3>
             <ul className="mt-2.5 flex flex-col gap-2">

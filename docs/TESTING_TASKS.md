@@ -44,9 +44,9 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 94** — TC-03, TC-04 — **done** (2026-12-07). **Both pass, no defects.** TC-03: valid login is signed in and lands on the dashboard; a user sent to login from a protected page goes back to it. TC-04: wrong password shows "Incorrect email or password." and stays on the form; an unknown email gets the identical response (no account discovery); a deactivated account is told so. Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 95** — TC-05, TC-06, TC-07 — **ready** (Backend Task 56 merged) (and therefore ML Task 35, unless the stub is still in place — note in the results which was used).
+✅ **Task 95** — TC-05, TC-06, TC-07 — **done** (2026-12-07). **All pass on 14 real held-out prompts with the real model:** Safe 4/4, Direct Jailbreak 4/4, Indirect Injection 6/6 (two per vector). **D-04 fixed:** attack results showed no confidence or severity although the API returns both — now every result shows them. Prompts saved in `backend/tests/fixtures/tc05_tc07_prompts.json`; the real-model test runs when `PROMPTSHIELD_MODEL_PATH` is set and skips (with the reason) otherwise. Hand-written indirect prompts remain a known model limit (1/6, Task 80). Results and the prompt list in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🟡 **Task 96** — TC-08, TC-09, TC-10 — sub-type identification, safe prompt suggestion, avatar guidance.
+🔵 **Task 96** — TC-08, TC-09, TC-10 — sub-type identification, safe prompt suggestion, avatar guidance.
 
 🔵 **Task 97** — TC-11, TC-12 — **ready** (Backend Tasks 63–64 merged).
 
