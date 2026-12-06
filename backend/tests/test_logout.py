@@ -101,7 +101,7 @@ def test_a_token_without_an_id_is_refused(
 ) -> None:
     """Issued before logout existed, it could never be revoked -- so it is
     refused, and the user signs in again for one that can be."""
-    from jose import jwt
+    import jwt
 
     from app.core.config import get_settings
 

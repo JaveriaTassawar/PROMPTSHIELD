@@ -9,7 +9,10 @@ python-dotenv
 # bcrypt 5.0 removed, so every hash call raises. passlib's last release was
 # 2020. See app/core/security.py decision 1.
 bcrypt
-python-jose[cryptography]
+# PyJWT, not python-jose: python-jose is effectively unmaintained and has an
+# open advisory (GHSA-3qf3-8w2g-rqmx) with no fixed release; it also pulled in
+# ecdsa (CVE-2024-23342, no planned fix). Found by pip-audit in Task 99.
+PyJWT
 python-multipart
 httpx
 pytest

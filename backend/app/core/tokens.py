@@ -9,7 +9,7 @@ FOUR DECISIONS:
 1. THE SUBJECT IS A STRING, EVEN THOUGH user_id IS AN INT.
 
    RFC 7519 requires `sub` to be a string. Several libraries reject a
-   numeric one, and python-jose will happily sign it but a different
+   numeric one, and some libraries will happily sign it but a different
    client library may refuse to read it. Converted on the way in and back
    on the way out, so callers still deal in ints.
 
@@ -43,7 +43,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 
 from app.core.config import get_settings
 
@@ -105,7 +106,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
             # is rejected rather than trusted.
             algorithms=[settings.jwt_algorithm],
         )
-    except JWTError:
+    except PyJWTError:
         return None
 
     # A token with no subject is structurally valid but useless, and

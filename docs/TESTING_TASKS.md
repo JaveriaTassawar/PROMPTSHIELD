@@ -52,8 +52,8 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 98** — TC-13, TC-14, TC-15 — **done** (2026-12-07). **All pass; TC-15 failed first.** TC-13: every analysis stores prompt, result, sub-type, suggestion and guidance, and the prompt survives a model outage. TC-14: progress counts, statuses and XP match exactly, in the API and on the Learning Hub. **D-09 (TC-15):** under 5 concurrent users the slowest requests took 1.1–1.3 s because `analyze-prompt` held a SQLite write lock while the model ran — the prompt is now committed first; concurrent p95 fell to 232–291 ms, all requests under 1 s, model p95 under 83 ms. Re-runnable with `backend/scripts/tc15_load_test.py`. Results in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 99** — Fix failing cases. Record each defect in the SRS/SDS **Appendix B IV&V table** (defect description, origin stage, status, fix time) — the documents already have the empty table waiting.
+✅ **Task 99** — Fix failing cases — **done** (2026-12-07). Every test case already passed after Tasks 93–98, so this closed the open findings and re-ran everything. **D-10:** 11 known frontend dependency vulnerabilities fixed by a non-breaking `npm audit fix` (0 remain). **D-11:** `pip-audit` found `python-jose` (open advisory, no fix) and `ecdsa` — not exploitable as configured, but replaced with the maintained PyJWT, with new tests for `alg: none`, wrong secret and wrong algorithm. Final re-run: backend 515, frontend 26, ML 81 passing; load test p95 235 ms. Summary and defect log in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🟡 **Task 100** — Finalise `README.md` — setup steps for all three tracks, the real accuracy numbers from ML Task 31, and a link to `MODEL_CARD.md`.
+🔵 **Task 100** — Finalise `README.md` — setup steps for all three tracks, the real accuracy numbers from ML Task 31, and a link to `MODEL_CARD.md`.
 
 🟡 **Task 101** — Tag the release for submission (e.g. `v1.0-fyp-submission`).
