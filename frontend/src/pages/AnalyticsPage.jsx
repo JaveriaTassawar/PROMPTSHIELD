@@ -1,4 +1,5 @@
 import Alert from '../components/Alert.jsx'
+import DownloadReportButton from '../components/DownloadReportButton.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import AttackFrequencyChart from '../components/analytics/AttackFrequencyChart.jsx'
 import MetricTile from '../components/analytics/MetricTile.jsx'
@@ -45,9 +46,13 @@ function AnalyticsPage() {
         title={NAV_ITEM.label}
         description="Attack frequency, headline figures and a breakdown of detected attack sub-types."
       >
-        <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase sm:text-right">
-          Analytics data · <span className={sample ? 'text-warning' : 'text-accent'}>{dataState}</span>
-        </p>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase sm:text-right">
+            Analytics data · <span className={sample ? 'text-warning' : 'text-accent'}>{dataState}</span>
+          </p>
+          {/* Task 109: every analysis on the account (GET /api/report). */}
+          {status === 'success' && stats.totalAnalyses > 0 && <DownloadReportButton label="Download all analyses (CSV)" />}
+        </div>
       </PageHeader>
 
       {sample && <SampleDataBanner />}

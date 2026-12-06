@@ -144,3 +144,18 @@ def test_non_english_text_survives(client: TestClient, token: str) -> None:
 def test_endpoint_is_documented(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     assert "/api/report" in paths and "/api/report/{prompt_id}" in paths
+
+
+def test_browser_can_read_the_filename_cross_origin(client: TestClient, token: str) -> None:
+    """The frontend runs on another origin (Vite, :5173). Without
+    expose_headers the browser hides Content-Disposition, and every
+    download would be saved under a generic name."""
+    prompt_id = analyse(client, token, "x")
+
+    response = client.get(
+        f"/api/report/{prompt_id}",
+        headers={**auth(token), "Origin": "http://localhost:5173"},
+    )
+
+    exposed = response.headers.get("access-control-expose-headers", "").lower()
+    assert "content-disposition" in exposed

@@ -1,5 +1,6 @@
 import Alert from '../Alert.jsx'
 import Card from '../Card.jsx'
+import DownloadReportButton from '../DownloadReportButton.jsx'
 import DirectJailbreakResultDetails from './DirectJailbreakResultDetails.jsx'
 import IndirectInjectionResultDetails from './IndirectInjectionResultDetails.jsx'
 import SafeResultDetails from './SafeResultDetails.jsx'
@@ -124,6 +125,13 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
 
       {isStale && (
         <p className="mt-4 text-xs text-fg-muted">The prompt has changed since this analysis. Analyze it again to update the result.</p>
+      )}
+
+      {/* Task 109: this analysis as a CSV file (GET /api/report/{promptId}). */}
+      {result.promptId != null && (
+        <div className="mt-5 flex justify-end border-t border-border/60 pt-4">
+          <DownloadReportButton promptId={result.promptId} />
+        </div>
       )}
     </Card>
   )

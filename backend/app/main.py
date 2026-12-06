@@ -67,6 +67,9 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Lets the browser read the report's filename (frontend Task 109).
+        # Cross-origin responses hide every non-basic header unless listed.
+        expose_headers=["Content-Disposition"],
     )
 
     # Routers go INSIDE the factory. A route registered after create_app()
