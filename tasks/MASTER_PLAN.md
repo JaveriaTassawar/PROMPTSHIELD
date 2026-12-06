@@ -326,10 +326,10 @@ _Task 56 is the hard ML dependency — see join point #1 above._
 ### Frontend (Rana) — Scaffold & Auth
 _Independent track — can start immediately, in parallel with ML and Backend. Branch prefix: `frontend/`. UI tasks (67-70) need no backend; wiring tasks (71-73) need Backend Auth (50-55) merged._
 
-🔵 Task 67 — Scaffold Vite + React
-🟡 Task 68 — Tailwind config
-🟡 Task 69 — Login page UI
-🟡 Task 70 — Register page UI
+✅ Task 67 — Scaffold Vite + React — **done** (verified 2026-12-06: in `main` via the scaffold `75ed224` and Rana's UI `8963670`; `npm run build` and `npm run lint` both clean)
+✅ Task 68 — Tailwind config — **done** (dark theme + colour tokens in `src/index.css`)
+✅ Task 69 — Login page UI — **done** (`LoginPage.jsx`, validation + error states)
+✅ Task 70 — Register page UI — **done** (`RegisterPage.jsx`, 4-role picker, admin deliberately absent)
 ✅ Task 71 — Wire Register — **done** (posts `name`/`email`/`password`/`role`, then signs in with the same credentials so the user does not type them twice. 409 and 422 are unwrapped into a readable message)
 ✅ Task 72 — Wire Login (JWT storage) — **done** (axios interceptor attaches the token; a 401 clears the session but a **403 does not**, else an admin visiting one forbidden page gets logged out. The interceptor notifies a handler rather than navigating, keeping the HTTP client independent of the router. **⚠️ `localStorage` is a documented trade-off** — survives refresh, readable by any script, so XSS becomes a stolen session)
 ✅ Task 73 — Route guard — **done** (**the stored token is verified against `GET /api/profile` before it is trusted** — it may be expired or the account deactivated since. `status` is three-valued, not boolean: with a boolean the first render after F5 looks like logged-out and the guard bounces an authenticated user to Login — the commonest bug in hand-rolled guards)
@@ -337,8 +337,8 @@ _Independent track — can start immediately, in parallel with ML and Backend. B
 ### Frontend (Rana) — Prompt Analyzer & Detection Result
 _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like SDS §6.5's sample and don't need to wait on Backend. Only Task 76 (wiring) needs Task 56 merged — see join point #2._
 
-🔵 Task 74 — Dashboard shell
-🟡 Task 75 — Prompt Analyzer UI
+✅ Task 74 — Dashboard shell — **done** (`AppLayout.jsx` + `SidebarNav.jsx`)
+✅ Task 75 — Prompt Analyzer UI — **done** (`AnalyzerPage.jsx`; wired to the real API by Task 76)
 ✅ Task 76 — Wire Analyze button — **done** (one file changed; the hook was already isolated. **The mock fell through to "Direct Jailbreak" for any unrecognised prompt** — which is why innocent questions looked misclassified; the model was never involved. Real results now: adventure question → Safe 1.000, DAN → Direct Jailbreak 0.999. torch installed in the backend venv, so the suite runs **233 tests with none skipped**. A 503 reads as "model not running, prompt saved", not a failure)
 🔵 Task 77 — Detection Result — Safe state _(buildable with mock data any time — doesn't strictly need Task 75 first, but grouped here for flow)_
 🔵 Task 78 — Detection Result — Direct Jailbreak state (show sub-type from "Corrections" section 1 if available) _(buildable with mock data)_

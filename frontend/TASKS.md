@@ -66,13 +66,13 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order (finish the one be
 
 ### Scaffold & Auth
 
-🔵 **Task 67** — Scaffold Vite + React _(largely done in PR #1 — verify and finish)_.
+✅ **Task 67** — Scaffold Vite + React — **done** (verified 2026-12-06: in `main` via the scaffold `75ed224` and Rana's UI `8963670`; `npm run build` and `npm run lint` both clean).
 
-🟡 **Task 68** — Tailwind config — set up the dark theme, colour tokens, and typography matching the SDS wireframes.
+✅ **Task 68** — Tailwind config — set up the dark theme, colour tokens, and typography matching the SDS wireframes. — **done**
 
-🟡 **Task 69** — Login page UI — email + password, validation states, error display. Mock the submit.
+✅ **Task 69** — Login page UI — email + password, validation states, error display. Mock the submit. — **done**
 
-🟡 **Task 70** — Register page UI — name, email, password, role picker (student / developer / researcher / organization) per the SDS prototype.
+✅ **Task 70** — Register page UI — name, email, password, role picker (student / developer / researcher / organization) per the SDS prototype. — **done**
 
 ✅ **Task 71** — Wire Register → `POST /api/register` — **done**
 
@@ -104,9 +104,9 @@ _Two lint errors were fixed properly rather than suppressed: the context object 
 
 ### Prompt Analyzer & Detection Result
 
-🔵 **Task 74** — Dashboard shell — persistent sidebar (Dashboard · Prompt Analyzer · Simulation Lab · Learning Hub · Analytics · Profile) per the SDS wireframes.
+✅ **Task 74** — Dashboard shell — persistent sidebar (Dashboard · Prompt Analyzer · Simulation Lab · Learning Hub · Analytics · Profile) per the SDS wireframes. — **done**
 
-🟡 **Task 75** — Prompt Analyzer UI — textarea, Analyze button, example-prompt chips, loading state.
+✅ **Task 75** — Prompt Analyzer UI — textarea, Analyze button, example-prompt chips, loading state. — **done**
 
 ✅ **Task 76** — Wire the Analyze button → `POST /api/analyze-prompt` — **done**
 
