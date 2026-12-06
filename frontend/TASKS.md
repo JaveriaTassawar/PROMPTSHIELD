@@ -143,13 +143,13 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 81** — Avatar Guidance UI — the "Aria" panel: what happened / why it's dangerous / next steps, with DO and DON'T columns per the SDS prototype. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **needs Backend Task 60 merged**. _(backend side done — waiting only on the `backend/admin` PR being merged)_
+🔵 **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **ready** (backend merged in PR #33)
 
 ✅ **Task 83** — Simulation scenario picker — cards with difficulty badges. UI buildable with a mocked scenario list; real data **needs Backend Task 62 merged**. — **done** (built, verified against the code 2026-12-06)
 
 ✅ **Task 84** — Active Simulation screen — conversation turns on the left, live detection results on the right, objective banner, progress bar. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **needs Backend Task 63 merged**. _(backend side done — waiting only on the `backend/admin` PR being merged)_
+🔵 **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **ready** (backend merged in PR #33)
 
 ✅ **Task 86** — Simulation Results screen — score, challenges passed/missed, per-challenge breakdown, recommended next steps. — **done** (built, verified against the code 2026-12-06)
 
@@ -159,11 +159,11 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 88** — Analytics dashboard UI — attack-frequency chart, model-accuracy tile, avg-response-time tile, **sub-type breakdown table** (recharts is already installed). — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 89** — Wire Analytics → `GET /api/dashboard` — **needs Backend Task 64 merged**. _(backend side done — waiting only on the `backend/admin` PR being merged)_
+🔵 **Task 89** — Wire Analytics → `GET /api/dashboard` — **ready** (backend merged in PR #33)
 
 ✅ **Task 90** — Admin panel UI — user management table, role controls, system-health panel. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **needs Backend Task 65 merged**. _(backend side done — waiting only on the `backend/admin` PR being merged)_
+🔵 **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **ready** (backend merged in PR #33)
 
 🔵 **Task 92** — Profile & settings page — personal info, notification toggles, API key display. — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
 

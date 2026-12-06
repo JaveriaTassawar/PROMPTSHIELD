@@ -35,9 +35,10 @@ ml/data/*.json
 ml/data/*.jsonl
 ml/data/*.tsv
 !ml/data/sample_1000.csv
-ml/models/*.bin
-ml/models/*.safetensors
-ml/models/checkpoints/
+# The whole folder: a downloaded checkpoint (e.g. run01_ck28371/, 257 MB)
+# lives in a subfolder, which the file-extension rules did not reach.
+# Weights are shared via the Google Drive link in MODEL_CARD.md.
+ml/models/
 # Trainer writes checkpoint shards (hundreds of MB each) to its output_dir.
 # train.py defaults to ml/models/checkpoints/, but catch the common strays too
 # so a smoke-test run can never push weights.
