@@ -170,6 +170,16 @@ def simulate_attack(
             SimulationSession.outcome.is_(None),
         )
     )
+
+    # Scanning the FIRST turn again means the learner pressed Restart
+    # mid-run. Reusing the open session would count the replayed turns a
+    # second time, so the old run is closed as abandoned and a fresh one
+    # starts. (Frontend Task 85 found this when wiring Restart.)
+    first_position = min(t.position for t in scenario.turns)
+    if session is not None and payload.turnPosition == first_position:
+        session.finish("abandoned")
+        session = None
+
     if session is None:
         session = SimulationSession(
             user_id=user.user_id,

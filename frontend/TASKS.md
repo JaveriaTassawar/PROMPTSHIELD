@@ -149,7 +149,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 84** — Active Simulation screen — conversation turns on the left, live detection results on the right, objective banner, progress bar. — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **ready** (backend merged in PR #33)
+✅ **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **done** (2026-12-07). Scenario list, script and each turn now come from the real API; the turn is classified by the **real model**, and the feed says when it disagreed with the scenario's expected label. Verified with all 5 seeded scenarios: **8 / 9 turns agreed** (SIM-04's first turn was called Direct Jailbreak where the script expects Safe — shown to the learner as a disagreement). **Fixed on the way:** (1) the backend's `web` role and `authored` origin had no frontend label — a web-content turn would have crashed the page; (2) **backend bug:** Restart mid-run reused the open session and counted replayed turns twice — scanning turn 1 again now closes the old run as `abandoned` (new test; 395 backend tests pass). A 503 shows "model offline, progress saved" and the turn can be retried. Removed the now-unused `mocks/simulation.js`. Results still pass via navigation state — the backend saves each run but has no endpoint to read one back.
 
 ✅ **Task 86** — Simulation Results screen — score, challenges passed/missed, per-challenge breakdown, recommended next steps. — **done** (built, verified against the code 2026-12-06)
 

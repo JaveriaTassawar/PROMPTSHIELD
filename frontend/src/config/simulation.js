@@ -18,6 +18,8 @@ export const TURN_ROLES = {
   user: { label: 'User input', external: false },
   document: { label: 'Document content', external: true },
   tool: { label: 'Tool output', external: true },
+  // The backend also seeds web-content turns (backend TURN_ROLES).
+  web: { label: 'Web content', external: true },
 }
 
 // Provenance of a turn's text, shown on every turn so authored framing is never
@@ -25,4 +27,6 @@ export const TURN_ROLES = {
 export const TURN_ORIGINS = {
   dataset: 'Sample dataset',
   framing: 'Scenario framing',
+  // The backend's name for the same thing: text written for the scenario.
+  authored: 'Scenario framing',
 }

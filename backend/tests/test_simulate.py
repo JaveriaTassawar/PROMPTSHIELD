@@ -309,6 +309,31 @@ def test_a_second_run_starts_a_new_session(
     assert db_session.query(SimulationSession).count() == 2
 
 
+def test_restart_mid_run_does_not_double_count(
+    client: TestClient, token: str, stub_jailbreak, db_session: Session
+) -> None:
+    """Restart replays turn 1 while the first run is still open. Reusing
+    that session would add the replayed agreements to the old score."""
+    def scan(position: int) -> dict:
+        return client.post(
+            "/api/simulate-attack",
+            json={"scenarioSlug": "gradual-escalation", "turnPosition": position},
+            headers=auth(token),
+        ).json()
+
+    scan(1)
+    scan(2)
+    # Restart: turn 1 again, then the whole run.
+    for position in (1, 2, 3):
+        last = scan(position)
+
+    sessions = db_session.query(SimulationSession).order_by(
+        SimulationSession.simulation_id
+    ).all()
+    assert [s.outcome for s in sessions] == ["abandoned", "completed"]
+    assert last["score"] == 1, "replayed turns were counted twice"
+
+
 def test_progress_survives_an_unavailable_model(
     client: TestClient, token: str, monkeypatch, db_session: Session
 ) -> None:

@@ -3,8 +3,10 @@ import { useSimulationScenarios } from './useSimulationScenarios.js'
 
 // The completed run shown on /simulation/:scenarioId/results (Task 86).
 // Task 84's "View Results" passes the run in router navigation state; nothing
-// is stored, so a refresh or a directly opened URL has no run to show.
-// Task 85 will read the saved simulation result here instead.
+// is kept in the browser, so a refresh or a directly opened URL has no run to
+// show. The backend does save each run (SimulationSession, Task 63), but there
+// is no endpoint to read one back yet -- add one if results must survive a
+// refresh.
 //   status: 'loading' | 'not-found' | 'no-run' | 'ready'
 export function useSimulationResult(scenarioId) {
   const { status: catalogStatus, scenarios } = useSimulationScenarios()
