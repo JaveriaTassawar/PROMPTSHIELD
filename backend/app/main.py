@@ -31,6 +31,7 @@ from app.routers import (
     dashboard,
     health,
     learning,
+    report,
     simulation,
     tutorials,
 )
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(learning.router)
     app.include_router(tutorials.router)
+    app.include_router(report.router)
 
     # Registered inside the factory, not on the module-level `app` below.
     # A decorator applied after create_app() returns would attach only to
