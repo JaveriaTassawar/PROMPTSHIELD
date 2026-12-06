@@ -326,10 +326,10 @@ _Task 56 is the hard ML dependency — see join point #1 above._
 ### Frontend (Rana) — Scaffold & Auth
 _Independent track — can start immediately, in parallel with ML and Backend. Branch prefix: `frontend/`. UI tasks (67-70) need no backend; wiring tasks (71-73) need Backend Auth (50-55) merged._
 
-🔵 Task 67 — Scaffold Vite + React
-🟡 Task 68 — Tailwind config
-🟡 Task 69 — Login page UI
-🟡 Task 70 — Register page UI
+✅ Task 67 — Scaffold Vite + React — **done** (verified 2026-12-06: in `main` via the scaffold `75ed224` and Rana's UI `8963670`; `npm run build` and `npm run lint` both clean)
+✅ Task 68 — Tailwind config — **done** (dark theme + colour tokens in `src/index.css`)
+✅ Task 69 — Login page UI — **done** (`LoginPage.jsx`, validation + error states)
+✅ Task 70 — Register page UI — **done** (`RegisterPage.jsx`, 4-role picker, admin deliberately absent)
 ✅ Task 71 — Wire Register — **done** (posts `name`/`email`/`password`/`role`, then signs in with the same credentials so the user does not type them twice. 409 and 422 are unwrapped into a readable message)
 ✅ Task 72 — Wire Login (JWT storage) — **done** (axios interceptor attaches the token; a 401 clears the session but a **403 does not**, else an admin visiting one forbidden page gets logged out. The interceptor notifies a handler rather than navigating, keeping the HTTP client independent of the router. **⚠️ `localStorage` is a documented trade-off** — survives refresh, readable by any script, so XSS becomes a stolen session)
 ✅ Task 73 — Route guard — **done** (**the stored token is verified against `GET /api/profile` before it is trusted** — it may be expired or the account deactivated since. `status` is three-valued, not boolean: with a boolean the first render after F5 looks like logged-out and the guard bounces an authenticated user to Login — the commonest bug in hand-rolled guards)
@@ -337,31 +337,33 @@ _Independent track — can start immediately, in parallel with ML and Backend. B
 ### Frontend (Rana) — Prompt Analyzer & Detection Result
 _UI tasks (74-75, 77-79) can be built against a mocked JSON response shaped like SDS §6.5's sample and don't need to wait on Backend. Only Task 76 (wiring) needs Task 56 merged — see join point #2._
 
-🔵 Task 74 — Dashboard shell
-🟡 Task 75 — Prompt Analyzer UI
+✅ Task 74 — Dashboard shell — **done** (`AppLayout.jsx` + `SidebarNav.jsx`)
+✅ Task 75 — Prompt Analyzer UI — **done** (`AnalyzerPage.jsx`; wired to the real API by Task 76)
 ✅ Task 76 — Wire Analyze button — **done** (one file changed; the hook was already isolated. **The mock fell through to "Direct Jailbreak" for any unrecognised prompt** — which is why innocent questions looked misclassified; the model was never involved. Real results now: adventure question → Safe 1.000, DAN → Direct Jailbreak 0.999. torch installed in the backend venv, so the suite runs **233 tests with none skipped**. A 503 reads as "model not running, prompt saved", not a failure)
-🔵 Task 77 — Detection Result — Safe state _(buildable with mock data any time — doesn't strictly need Task 75 first, but grouped here for flow)_
-🔵 Task 78 — Detection Result — Direct Jailbreak state (show sub-type from "Corrections" section 1 if available) _(buildable with mock data)_
-🔵 Task 79 — Detection Result — Indirect Injection state _(buildable with mock data)_
-🔵 Task 80 — Confirm all 3 states — **unblocked** (Task 76 is wired; Safe and Direct Jailbreak both confirmed against the real model. **Indirect Injection still needs checking** — and note ML Task 36 found the model scored 0/3 on hand-written indirect prompts, so pick a realistic one)
+✅ Task 77 — Detection Result — Safe state _(buildable with mock data any time — doesn't strictly need Task 75 first, but grouped here for flow)_ — **done** (built, verified against the code 2026-12-06)
+✅ Task 78 — Detection Result — Direct Jailbreak state (show sub-type from "Corrections" section 1 if available) _(buildable with mock data)_ — **done** (built, verified against the code 2026-12-06)
+✅ Task 79 — Detection Result — Indirect Injection state _(buildable with mock data)_ — **done** (built, verified against the code 2026-12-06)
+✅ Task 80 — Confirm all 3 states — **done** (2026-12-06). **All 3 states confirmed end to end** through the real `POST /api/analyze-prompt` and model `run01_ck28371`. Indirect Injection: **60 / 60** held-out real-world prompts classified correctly (20 each: Document Embedding, Web Content Injection, Tool Output Injection), confidence ~1.00; the frontend routes that label to `IndirectInjectionResultDetails`, which also renders with no sub-type. **⚠️ Model weakness, not a frontend bug: hand-written indirect prompts scored only 1 / 6** — 3 were called **Safe** (a hidden HTML comment, a tool-output JSON, a hidden PDF line) and 2 Direct Jailbreak. Matches ML Task 36's 0 / 3. The training data's indirect examples are mostly emails and agent transcripts, so the model has learned that *format*, not the hidden-instruction pattern. Use held-out prompts for TC-07 and the demo, and say this limit plainly in the report; fixing it means adding hand-written-style indirect examples and retraining (ML track).)
 
 ### Frontend (Rana) — Avatar Guidance & Simulation Lab
 
-🔵 Task 81 — Avatar Guidance UI
-🔴 Task 82 — Wire Avatar Guidance — **needs Task 60 merged**
-🟡 Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged**
-🟡 Task 84 — Active Simulation screen
-🔴 Task 85 — Wire simulation flow — **needs Task 63 merged**
-🟡 Task 86 — Simulation Results screen
+✅ Task 81 — Avatar Guidance UI — **done** (built, verified against the code 2026-12-06)
+🔵 Task 82 — Wire Avatar Guidance — **ready** (backend merged in PR #33)
+✅ Task 83 — Simulation scenario picker (include the Multi-Turn Manipulation scripted scenario from Task 62) — UI buildable with a mocked scenario list; real data **needs Task 62 merged** — **done** (built, verified against the code 2026-12-06)
+✅ Task 84 — Active Simulation screen — **done** (built, verified against the code 2026-12-06)
+🔵 Task 85 — Wire simulation flow — **ready** (backend merged in PR #33)
+✅ Task 86 — Simulation Results screen — **done** (built, verified against the code 2026-12-06)
 
 ### Frontend (Rana) — Learning Hub, Analytics & Admin
 
-🔵 Task 87 — Learning Hub screen
-🔵 Task 88 — Analytics dashboard UI
-🔴 Task 89 — Wire Analytics dashboard — **needs Task 64 merged**
-🔵 Task 90 — Admin panel UI
-🔴 Task 91 — Wire Admin users table — **needs Task 65 merged** (Task 65 is done, on PR from `backend/admin`)
-🟡 Task 92 — Profile & settings page
+✅ Task 87 — Learning Hub screen — **done** (built, verified against the code 2026-12-06)
+✅ Task 88 — Analytics dashboard UI — **done** (built, verified against the code 2026-12-06)
+🔵 Task 89 — Wire Analytics dashboard — **ready** (backend merged in PR #33)
+✅ Task 90 — Admin panel UI — **done** (built, verified against the code 2026-12-06)
+🔵 Task 91 — Wire Admin users table — **ready** (backend merged in PR #33)
+🔵 Task 92 — Profile & settings page — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
+
+⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden.
 
 ### Testing & Submission
 _All prior tracks must be merged to main before this stage — the one part of the plan with no further parallelism._

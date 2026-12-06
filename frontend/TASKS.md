@@ -66,13 +66,13 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order (finish the one be
 
 ### Scaffold & Auth
 
-🔵 **Task 67** — Scaffold Vite + React _(largely done in PR #1 — verify and finish)_.
+✅ **Task 67** — Scaffold Vite + React — **done** (verified 2026-12-06: in `main` via the scaffold `75ed224` and Rana's UI `8963670`; `npm run build` and `npm run lint` both clean).
 
-🟡 **Task 68** — Tailwind config — set up the dark theme, colour tokens, and typography matching the SDS wireframes.
+✅ **Task 68** — Tailwind config — set up the dark theme, colour tokens, and typography matching the SDS wireframes. — **done**
 
-🟡 **Task 69** — Login page UI — email + password, validation states, error display. Mock the submit.
+✅ **Task 69** — Login page UI — email + password, validation states, error display. Mock the submit. — **done**
 
-🟡 **Task 70** — Register page UI — name, email, password, role picker (student / developer / researcher / organization) per the SDS prototype.
+✅ **Task 70** — Register page UI — name, email, password, role picker (student / developer / researcher / organization) per the SDS prototype. — **done**
 
 ✅ **Task 71** — Wire Register → `POST /api/register` — **done**
 
@@ -104,9 +104,9 @@ _Two lint errors were fixed properly rather than suppressed: the context object 
 
 ### Prompt Analyzer & Detection Result
 
-🔵 **Task 74** — Dashboard shell — persistent sidebar (Dashboard · Prompt Analyzer · Simulation Lab · Learning Hub · Analytics · Profile) per the SDS wireframes.
+✅ **Task 74** — Dashboard shell — persistent sidebar (Dashboard · Prompt Analyzer · Simulation Lab · Learning Hub · Analytics · Profile) per the SDS wireframes. — **done**
 
-🟡 **Task 75** — Prompt Analyzer UI — textarea, Analyze button, example-prompt chips, loading state.
+✅ **Task 75** — Prompt Analyzer UI — textarea, Analyze button, example-prompt chips, loading state. — **done**
 
 ✅ **Task 76** — Wire the Analyze button → `POST /api/analyze-prompt` — **done**
 
@@ -131,38 +131,40 @@ _**The `requestId` guard matters more now than it did.** The mock always took 1,
 
 _**Two response fields the UI should use but does not yet:** `subtype` can be null even for an attack (the sub-type model is optional, backend Task 56), and `subtypeReliable: false` marks a sub-type the model cannot identify — Role Override scores 0.00 F1 and 14 of its 18 test cases came back as Policy Evasion. Task 77's detail panel should qualify rather than assert in that case._
 
-🔵 **Task 77** — Detection Result — **Safe** state — green treatment, confidence meter, "why this is safe" bullets. _Buildable with mock data._
+✅ **Task 77** — Detection Result — **Safe** state — green treatment, confidence meter, "why this is safe" bullets. _Buildable with mock data._ — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 78** — Detection Result — **Direct Jailbreak** state — red/critical treatment, **show the sub-type** (one of the 5), flagged-content highlighting, "Get Safe Rewrite" + "Ask Avatar" actions. _Buildable with mock data._
+✅ **Task 78** — Detection Result — **Direct Jailbreak** state — red/critical treatment, **show the sub-type** (one of the 5), flagged-content highlighting, "Get Safe Rewrite" + "Ask Avatar" actions. _Buildable with mock data._ — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 79** — Detection Result — **Indirect Injection** state — amber treatment, **show the sub-type** (one of the 3), explain that the malicious instruction came from embedded content rather than the user. _Buildable with mock data._
+✅ **Task 79** — Detection Result — **Indirect Injection** state — amber treatment, **show the sub-type** (one of the 3), explain that the malicious instruction came from embedded content rather than the user. _Buildable with mock data._ — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 80** — Confirm all 3 states end to end — **needs Task 76 merged** for a real check; visual confirmation with mocks can happen earlier.
+✅ **Task 80** — Confirm all 3 states end to end — **done** (2026-12-06). **All 3 states confirmed end to end** through the real `POST /api/analyze-prompt` and model `run01_ck28371`. Indirect Injection: **60 / 60** held-out real-world prompts classified correctly (20 each: Document Embedding, Web Content Injection, Tool Output Injection), confidence ~1.00; the frontend routes that label to `IndirectInjectionResultDetails`, which also renders with no sub-type. **⚠️ Model weakness, not a frontend bug: hand-written indirect prompts scored only 1 / 6** — 3 were called **Safe** (a hidden HTML comment, a tool-output JSON, a hidden PDF line) and 2 Direct Jailbreak. Matches ML Task 36's 0 / 3. The training data's indirect examples are mostly emails and agent transcripts, so the model has learned that *format*, not the hidden-instruction pattern. Use held-out prompts for TC-07 and the demo, and say this limit plainly in the report; fixing it means adding hand-written-style indirect examples and retraining (ML track).)
 
 ### Avatar Guidance & Simulation Lab
 
-🔵 **Task 81** — Avatar Guidance UI — the "Aria" panel: what happened / why it's dangerous / next steps, with DO and DON'T columns per the SDS prototype.
+✅ **Task 81** — Avatar Guidance UI — the "Aria" panel: what happened / why it's dangerous / next steps, with DO and DON'T columns per the SDS prototype. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **needs Backend Task 60 merged**.
+🔵 **Task 82** — Wire Avatar Guidance → `POST /api/avatar-guide` — **ready** (backend merged in PR #33)
 
-🟡 **Task 83** — Simulation scenario picker — cards with difficulty badges. UI buildable with a mocked scenario list; real data **needs Backend Task 62 merged**.
+✅ **Task 83** — Simulation scenario picker — cards with difficulty badges. UI buildable with a mocked scenario list; real data **needs Backend Task 62 merged**. — **done** (built, verified against the code 2026-12-06)
 
-🟡 **Task 84** — Active Simulation screen — conversation turns on the left, live detection results on the right, objective banner, progress bar.
+✅ **Task 84** — Active Simulation screen — conversation turns on the left, live detection results on the right, objective banner, progress bar. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **needs Backend Task 63 merged**.
+🔵 **Task 85** — Wire the simulation flow → `POST /api/simulate-attack` — **ready** (backend merged in PR #33)
 
-🟡 **Task 86** — Simulation Results screen — score, challenges passed/missed, per-challenge breakdown, recommended next steps.
+✅ **Task 86** — Simulation Results screen — score, challenges passed/missed, per-challenge breakdown, recommended next steps. — **done** (built, verified against the code 2026-12-06)
 
 ### Learning Hub, Analytics & Admin
 
-🔵 **Task 87** — Learning Hub screen — tutorial cards, progress bar, XP, category filters.
+✅ **Task 87** — Learning Hub screen — tutorial cards, progress bar, XP, category filters. — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 88** — Analytics dashboard UI — attack-frequency chart, model-accuracy tile, avg-response-time tile, **sub-type breakdown table** (recharts is already installed).
+✅ **Task 88** — Analytics dashboard UI — attack-frequency chart, model-accuracy tile, avg-response-time tile, **sub-type breakdown table** (recharts is already installed). — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 89** — Wire Analytics → `GET /api/dashboard` — **needs Backend Task 64 merged**.
+🔵 **Task 89** — Wire Analytics → `GET /api/dashboard` — **ready** (backend merged in PR #33)
 
-🔵 **Task 90** — Admin panel UI — user management table, role controls, system-health panel.
+✅ **Task 90** — Admin panel UI — user management table, role controls, system-health panel. — **done** (built, verified against the code 2026-12-06)
 
-🔴 **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **needs Backend Task 65 merged**.
+🔵 **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **ready** (backend merged in PR #33)
 
-🟡 **Task 92** — Profile & settings page — personal info, notification toggles, API key display.
+🔵 **Task 92** — Profile & settings page — personal info, notification toggles, API key display. — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
+
+⚠️ **Gaps found 2026-12-06, not yet in any task:** (1) **Learning Hub progress** is stored only in the browser's localStorage — the `LearningProgress` table exists (Backend Task 49) but no API reads or writes it, and TC-14 needs one. (2) **Admin role controls** (Task 90) have no backend — Task 65 deliberately ships list-only until there is an audit trail, so they must stay disabled or hidden.
