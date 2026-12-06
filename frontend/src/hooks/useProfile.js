@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { mockFetchProfile } from '../mocks/profile.js'
+import { fetchProfile } from '../api/auth.js'
 
-// The current user's profile for the Profile page (Task 92). Today it reads the
-// local mock; when GET /api/profile is wired to this page, only the fetch call
-// and toProfile() change — components keep the same shape.
-//   status: 'loading' | 'unavailable' (API not connected) | 'success' | 'error'
+// The signed-in user's profile for the Profile page (Task 92), fetched fresh
+// from GET /api/profile so a name or role change shows without signing out.
+// toProfile() is the only place that reads the response.
+//   status: 'loading' | 'success' | 'error'
 
 // A User-model record → display fields. The role string is kept exactly as sent.
 function toProfile(raw) {
@@ -24,9 +24,9 @@ export function useProfile() {
 
   useEffect(() => {
     let active = true
-    mockFetchProfile()
+    fetchProfile()
       .then((raw) => {
-        if (active) setState(raw ? { status: 'success', profile: toProfile(raw) } : { status: 'unavailable', profile: null })
+        if (active) setState({ status: 'success', profile: toProfile(raw) })
       })
       .catch(() => {
         if (active) setState({ status: 'error', profile: null })

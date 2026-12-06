@@ -10,19 +10,18 @@ const NAV_ITEM = findNavItem('/profile')
 
 const DATA_STATE = {
   loading: 'Loading',
-  unavailable: 'API not connected',
   error: 'Could not load',
 }
 
-// Profile & settings (Task 92, local preview): read-only personal information,
-// plus notification and API-key sections that the backend does not support
-// yet. No task wires GET /api/profile here; useProfile() is the swap point.
+// Profile & settings (Task 92): personal information from GET /api/profile.
+// The notification and API-key sections stay visibly unavailable: the backend
+// has no preferences model, and it authenticates with JWT sign-in, not keys.
 function ProfilePage() {
   const { status, profile } = useProfile()
   const sample = profile?.sample === true
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Local preview'
+  if (status === 'success') dataState = sample ? 'Sample data' : 'Live'
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">

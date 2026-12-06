@@ -28,7 +28,7 @@ function PersonalInfoCard({ status, profile }) {
     )
   } else if (status === 'error') {
     body = <Alert variant="error">Your profile could not be loaded. Refresh the page to try again.</Alert>
-  } else if (status === 'unavailable' || !profile) {
+  } else if (!profile) {
     body = (
       <div className="flex flex-col items-center gap-3 rounded-control border border-dashed border-border px-5 py-8 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-raised text-fg-subtle">
@@ -36,7 +36,7 @@ function PersonalInfoCard({ status, profile }) {
         </span>
         <p className="font-medium text-fg">Profile unavailable</p>
         <p className="max-w-sm text-sm text-fg-muted">
-          The authentication/profile API is not connected yet, so no account details can be shown.
+          No account details came back from the server. Sign out and back in, then try again.
         </p>
       </div>
     )
