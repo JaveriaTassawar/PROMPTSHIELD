@@ -52,7 +52,7 @@ function App() {
             }
           />
           <Route path="/profile" element={<ProfilePage />} />
-          {/* URL-only (not in the sidebar) until authentication and roles exist — Task 90. */}
+          {/* Admin-only: the backend returns 403 to anyone else (Task 91). */}
           <Route path="/admin" element={<AdminPage />} />
         </Route>
         </Route>

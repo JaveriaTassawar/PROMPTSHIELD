@@ -7,19 +7,18 @@ import { useAdminUsers } from '../hooks/useAdminUsers.js'
 
 const DATA_STATE = {
   loading: 'Loading',
-  unavailable: 'API not connected',
-  forbidden: 'Access denied (preview)',
+  forbidden: 'Access denied',
   error: 'Could not load',
 }
 
-// Admin panel (Task 90, local preview). Reachable by URL only — it is not in
-// the sidebar because the frontend has no authentication or role awareness
-// yet. Task 91 wires the users table to GET /api/admin/users and its 403.
+// Admin panel (Task 90 UI, Task 91 wiring). The users table comes from
+// GET /api/admin/users. Access is enforced by the backend: a non-admin gets
+// 403 and sees AccessDenied. The sidebar shows the link to admins only.
 function AdminPage() {
-  const { status, users, sample } = useAdminUsers()
+  const { status, users, total, sample } = useAdminUsers()
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Local preview'
+  if (status === 'success') dataState = sample ? 'Sample data' : 'Live'
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
@@ -39,8 +38,8 @@ function AdminPage() {
         <AccessDenied />
       ) : (
         <>
-          <UserManagementTable status={status} users={users} sample={sample} />
-          <SystemHealthPanel />
+          <UserManagementTable status={status} users={users} total={total} sample={sample} />
+          <SystemHealthPanel backendStatus={status} />
         </>
       )}
     </div>

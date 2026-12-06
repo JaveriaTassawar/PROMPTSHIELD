@@ -25,7 +25,7 @@ function TableMessage({ children }) {
   )
 }
 
-function UserManagementTable({ status, users, sample = false }) {
+function UserManagementTable({ status, users, total = users.length, sample = false }) {
   const [query, setQuery] = useState('')
   const visible = users.filter((user) => matches(user, query))
   const hasUsers = status === 'success' && users.length > 0
@@ -40,8 +40,6 @@ function UserManagementTable({ status, users, sample = false }) {
         ))}
       </div>
     )
-  } else if (status === 'unavailable') {
-    body = <TableMessage>User records are not available — the admin users API is not connected yet.</TableMessage>
   } else if (status === 'error') {
     body = <Alert variant="error">User records could not be loaded. Refresh the page to try again.</Alert>
   } else if (users.length === 0) {
@@ -81,6 +79,7 @@ function UserManagementTable({ status, users, sample = false }) {
                 <td className="py-2.5 pr-4 text-fg-muted">{user.email ?? '—'}</td>
                 <td className="py-2.5 pr-4">
                   {user.role ? <span className="font-mono text-xs text-fg">{user.role}</span> : <span className="text-fg-subtle">—</span>}
+                  {!user.active && <Badge variant="neutral" className="ml-2">Inactive</Badge>}
                 </td>
                 <td className="py-2.5 pr-4 whitespace-nowrap text-fg-muted">
                   {user.joined ? <time dateTime={user.joined.toISOString()}>{DATE_FORMAT.format(user.joined)}</time> : '—'}
@@ -115,7 +114,7 @@ function UserManagementTable({ status, users, sample = false }) {
               {sample && <Badge variant="info">Sample</Badge>}
             </div>
             <p id={ROLE_NOTE_ID} className="mt-0.5 text-sm text-fg-muted">
-              Role updates are unavailable: no role-update API is currently defined.
+              Role changes are switched off: the backend lists accounts but deliberately has no role-update API until changes can be audited.
             </p>
           </div>
           {hasUsers && (
@@ -138,7 +137,8 @@ function UserManagementTable({ status, users, sample = false }) {
 
         {hasUsers && (
           <p className="text-xs text-fg-subtle" aria-live="polite">
-            Showing {visible.length} of {users.length} loaded {users.length === 1 ? 'user' : 'users'}.
+            Showing {visible.length} of {users.length} loaded {users.length === 1 ? 'user' : 'users'}
+            {total > users.length ? ` (${total} registered)` : ''}.
           </p>
         )}
       </section>

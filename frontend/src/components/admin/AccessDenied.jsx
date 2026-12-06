@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import Card from '../Card.jsx'
 import { LockIcon } from '../icons.jsx'
 
-// The screen a non-admin will see once GET /api/admin/users returns 403
-// (Task 91). Today it only appears with ?mock=forbidden — no roles are checked.
+// Shown when GET /api/admin/users returns 403 (Task 91): the signed-in
+// account is not an admin. The backend decides; the frontend only reports it.
 function AccessDenied() {
   return (
     <Card className="flex flex-col items-center gap-4 px-6 py-12 text-center" borderClassName="border-danger/40">
@@ -17,10 +17,6 @@ function AccessDenied() {
           PromptShield administrator.
         </p>
       </div>
-      <p className="max-w-md rounded-control border border-dashed border-border px-3 py-2 text-xs text-fg-subtle">
-        Preview of the future 403 (Forbidden) state, shown by <span className="font-mono">?mock=forbidden</span>. The
-        frontend does not check roles yet.
-      </p>
       <Link
         to="/dashboard"
         className="text-sm font-medium text-accent underline-offset-4 transition-colors hover:text-fg hover:underline"

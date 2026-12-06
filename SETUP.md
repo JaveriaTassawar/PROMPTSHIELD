@@ -50,8 +50,24 @@ python -m venv .venv
 .venv\Scripts\python.exe -m alembic upgrade head
 ```
 
-That last command creates the SQLite database and its nine tables. The
+That last command creates the SQLite database and its tables. The
 `.db` file is gitignored, so everyone has their own.
+
+**Seed the Simulation Lab scenarios** (safe to re-run):
+
+```bash
+.venv\Scripts\python.exe -m app.seed.scenarios
+```
+
+**Make yourself an admin** (to open the Admin panel). Register in the app
+first, then:
+
+```bash
+.venv\Scripts\python.exe -m app.seed.make_admin you@example.com
+```
+
+Registration never offers admin, so this server-side command is the only
+way to grant it.
 
 **Run it:**
 
@@ -64,7 +80,7 @@ That last command creates the SQLite database and its nine tables. The
 **Check it:**
 
 ```bash
-.venv\Scripts\python.exe -m pytest tests/ -q      # expect 254 passed
+.venv\Scripts\python.exe -m pytest tests/ -q      # expect 400 passed
 ```
 
 ---

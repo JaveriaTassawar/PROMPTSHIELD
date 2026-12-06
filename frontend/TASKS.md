@@ -163,7 +163,7 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 ✅ **Task 90** — Admin panel UI — user management table, role controls, system-health panel. — **done** (built, verified against the code 2026-12-06)
 
-🔵 **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **ready** (backend merged in PR #33)
+✅ **Task 91** — Wire the Admin users table → `GET /api/admin/users`; handle the 403 case for non-admins — **done** (2026-12-07). The Admin table loads every account from `GET /api/admin/users` (all pages, 100 per request — verified with 129 accounts, none missing or repeated). A non-admin gets the Access Denied screen from the backend's 403; no session gets 401. The sidebar shows an **Admin** link to admin accounts only. The red "access control not implemented" banner is gone, since the backend enforces it; the health panel now shows the backend as Available when the request succeeds. Inactive accounts are marked. **Added `python -m app.seed.make_admin <email>`** — registration never offers admin, so a fresh database had no way into the panel at all (3 new tests; 400 backend tests pass). `SETUP.md` now documents it and the scenario seed, and its stale test count is fixed. Removed `mocks/admin.js`.
 
 🔵 **Task 92** — Profile & settings page — personal info, notification toggles, API key display. — UI built; name/email/role can be wired to `GET /api/profile` now. **No backend API exists for notification settings or API keys** — those panels stay marked as preview.
 
@@ -179,4 +179,4 @@ _**Two response fields the UI should use but does not yet:** `subtype` can be nu
 
 🔴 **Task 109** — "Download report" button on an analysis result / history → `GET /api/report/{id}` — **needs Backend Task 106**.
 
-🔵 **Task 110** — Admin panel: disable or hide the role controls (`RoleControl.jsx`). Backend Task 65 is deliberately list-only until there is an audit trail, so a working-looking control would mislead.
+✅ **Task 110** — Admin panel: disable or hide the role controls (`RoleControl.jsx`). Backend Task 65 is deliberately list-only until there is an audit trail, so a working-looking control would mislead — **done** (verified 2026-12-07: `RoleControl.jsx` was already disabled with the reason shown beside the table; Task 91 reworded the reason to say the backend is list-only on purpose).

@@ -2,6 +2,7 @@ import {
   BarChartIcon,
   BookOpenIcon,
   LayoutGridIcon,
+  LockIcon,
   ScanIcon,
   TargetIcon,
   UserIcon,
@@ -61,6 +62,15 @@ export const NAV_ITEMS = [
     task: 'Task 92',
   },
 ]
+
+// Shown only to accounts whose role is admin (Task 91). The backend enforces
+// access regardless -- this only avoids offering a link that would 403.
+export const ADMIN_NAV_ITEM = {
+  to: '/admin',
+  label: 'Admin',
+  icon: LockIcon,
+  eyebrow: 'Administration',
+}
 
 export function findNavItem(path) {
   return NAV_ITEMS.find((item) => item.to === path)

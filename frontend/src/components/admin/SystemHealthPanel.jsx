@@ -2,8 +2,9 @@ import Badge from '../Badge.jsx'
 import Card from '../Card.jsx'
 
 // System health (Task 90): only states this screen can actually verify. The
-// web app is available because this page loaded; nothing checks the backend
-// or the model yet, so they are never shown as healthy — not even in preview.
+// web app is available because this page loaded; the backend is available if
+// the users request just succeeded (Task 91). The model has no health check,
+// so it is never shown as healthy.
 const SERVICES = [
   {
     name: 'Web app',
@@ -13,9 +14,9 @@ const SERVICES = [
   },
   {
     name: 'Backend API',
-    status: 'Not connected',
+    status: 'Checking',
     variant: 'neutral',
-    detail: 'No backend health check is connected to this screen yet.',
+    detail: 'Waiting for the user records request.',
   },
   {
     name: 'Detection model',
@@ -25,7 +26,15 @@ const SERVICES = [
   },
 ]
 
-function SystemHealthPanel() {
+const BACKEND = {
+  success: { status: 'Available', variant: 'safe', detail: 'Verified: user records were just loaded from the API.' },
+  error: { status: 'Unreachable', variant: 'danger', detail: 'The user records request failed.' },
+}
+
+function SystemHealthPanel({ backendStatus }) {
+  const services = SERVICES.map((service) =>
+    service.name === 'Backend API' && BACKEND[backendStatus] ? { ...service, ...BACKEND[backendStatus] } : service,
+  )
   return (
     <Card className="p-5">
       <section aria-labelledby="health-heading" className="flex flex-col gap-4">
@@ -36,7 +45,7 @@ function SystemHealthPanel() {
           <p className="mt-0.5 text-sm text-fg-muted">Only statuses this screen can verify are shown.</p>
         </div>
         <ul className="flex flex-col gap-2.5">
-          {SERVICES.map((service) => (
+          {services.map((service) => (
             <li
               key={service.name}
               className="flex flex-col gap-1.5 rounded-control border border-border/60 bg-canvas/50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
