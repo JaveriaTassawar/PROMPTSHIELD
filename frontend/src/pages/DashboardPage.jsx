@@ -6,8 +6,8 @@ import { ArrowRightIcon, ShieldIcon } from '../components/icons.jsx'
 import { DETECTION_CLASSES } from '../config/detection.js'
 import { findNavItem } from '../config/navigation.js'
 
-// Shell-level overview (Task 74). Everything here is static: no statistics or
-// activity are shown until the dashboard API is wired in Task 89.
+// Shell-level overview (Task 74): quick links and the detection classes. It is
+// static on purpose -- the user's own statistics live on Analytics (Task 89).
 
 const QUICK_LINKS = ['/analyzer', '/simulation', '/learning'].map(findNavItem)
 

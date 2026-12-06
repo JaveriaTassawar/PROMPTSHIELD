@@ -3,7 +3,7 @@ import Card from '../Card.jsx'
 import { ALL_SUBTYPES } from '../../hooks/useDashboardStats.js'
 
 // All 8 attack sub-types with their class (from config/detection.js). Without
-// counts (API not connected, loading or failed) the rows still list the
+// counts (loading or failed) the rows still list the
 // taxonomy, with "—" in place of numbers.
 // % of total = sub-type count ÷ all attacks counted here, to one decimal place.
 function SubtypeBreakdownTable({ subtypes, totalAttacks, attacksWithoutSubtype = 0, loading = false, sample = false }) {

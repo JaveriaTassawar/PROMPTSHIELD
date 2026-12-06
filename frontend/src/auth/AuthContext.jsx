@@ -39,10 +39,18 @@
 //    If a render triggered by the state change throws, the token is
 //    already gone. The other order can leave a cleared UI with a live
 //    token still on disk.
+//
+// 5. LOGOUT TELLS THE SERVER FIRST (Task 107).
+//
+//    POST /api/logout revokes the token (backend Task 102), so a copy
+//    stops working too. It has to be sent before the token is cleared --
+//    it is what the request authenticates with. If it fails (offline,
+//    already expired) the local session is cleared anyway: the user
+//    asked to sign out, and the token expires on its own.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { fetchProfile, login as loginRequest } from '../api/auth.js'
+import { fetchProfile, login as loginRequest, logout as logoutRequest } from '../api/auth.js'
 import { AuthContext } from './context.js'
 import { setAccessToken, setUnauthorizedHandler } from '../api/client.js'
 
@@ -133,7 +141,12 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await logoutRequest()
+    } catch {
+      // See decision 5 -- sign out locally regardless.
+    }
     clearSession()
   }, [clearSession])
 

@@ -10,9 +10,9 @@ function SimulationHeader({ scenario, eyebrow = 'Simulation' }) {
       <PageHeader eyebrow={`${eyebrow} · ${scenario.code}`} title={scenario.title}>
         <div className="flex flex-col gap-0.5 sm:items-end">
           <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">
-            Training scenario · <span className="text-accent">Local preview</span>
+            Training scenario · <span className="text-accent">Live</span>
           </p>
-          <p className="text-xs text-fg-subtle sm:text-right">Scripted locally until the simulation service is connected</p>
+          <p className="text-xs text-fg-subtle sm:text-right">Each turn is classified by the real detection model</p>
         </div>
       </PageHeader>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

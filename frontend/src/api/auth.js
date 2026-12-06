@@ -35,6 +35,12 @@ export async function login({ email, password }) {
   return data
 }
 
+// POST /api/logout → revokes the current token on the server (backend
+// Task 102), so a copy of it stops working. Frontend Task 107.
+export async function logout() {
+  await api.post('/api/logout', null, { timeout: 5000 })
+}
+
 // GET /api/profile → the authenticated user.
 //
 // Used by Task 73 to verify a token from localStorage is still good. A
