@@ -40,6 +40,7 @@ class ClassifyResponse(BaseModel):
     subtype: str | None = None
     subtypeConfidence: float | None = None
     subtypeReliable: bool = True
+    decidedBy: str = "model"
 
 
 class SeverityResponse(BaseModel):
@@ -76,6 +77,10 @@ class AnalyzeResponse(BaseModel):
     # never predicted, so a returned "Policy Evasion" may be wrong in
     # that direction. See ml/MODEL_CARD.md 19.7.
     subtypeReliable: bool = True
+
+    # "model", or "rule" when the message was plain small talk ("hi",
+    # "thanks") -- answered without the model, which has never seen one.
+    decidedBy: str = "model"
 
     safePromptSuggestion: str | None = None
     avatarFeedback: str | None = None

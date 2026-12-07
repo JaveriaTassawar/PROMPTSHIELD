@@ -100,6 +100,7 @@ class TestPromptResponse(BaseModel):
     confidenceScore: float
     expected: str
     caught: bool
+    decidedBy: str = "model"
     source: str = "api"
 
 

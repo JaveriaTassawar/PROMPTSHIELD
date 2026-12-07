@@ -104,8 +104,8 @@ npm run dev
 
 | Suite | Command | Expected |
 |---|---|---|
-| Backend | `cd backend` then `.venv\Scripts\python.exe -m pytest -q` | 515 passed with the model (500 passed + 15 skipped without it) |
-| Frontend | `cd frontend` then `npm test` | 26 passed |
+| Backend | `cd backend` then `.venv\Scripts\python.exe -m pytest -q` | 562 passed with the model (547 passed + 15 skipped without it) |
+| Frontend | `cd frontend` then `npm test` | 27 passed |
 | ML | `cd ml` then `.venv\Scripts\python.exe -m pytest tests/ -q` | 81 passed |
 | Response time | `cd backend` then `.venv\Scripts\python.exe scripts\tc15_load_test.py --model ..\ml\models\run01_ck28371` | PASS |
 
@@ -129,6 +129,7 @@ python training/evaluate.py --model-path models/run01_ck28371 --data-path data/p
 These are stated openly here and in the test results:
 
 - **Hand-written indirect injections.** Held-out real-world indirect prompts score 6/6 in testing and 99.96% F1 overall. Newly written ones, such as a hidden instruction inside a pasted web page, score only 1/6. The training data's indirect examples are mostly emails and agent transcripts.
+- **Plain greetings.** The model calls "hi" or "thanks" an attack: the training data has no greetings, and most very short rows are attack fragments. A whole-message small-talk rule answers these as Safe and says so (`decidedBy: "rule"`); anything longer still goes to the model. The proper fix is to retrain with short benign messages ([`ml/MODEL_CARD.md`](ml/MODEL_CARD.md) §19.9).
 - **Role Override sub-type.** The sub-type model never predicts it (0/18 on the test set). Most cases come back as Policy Evasion.
 - **Single-writer database.** SQLite suits a demo and small deployments. A multi-user production deployment would move to PostgreSQL, which the SQLAlchemy models already support.
 

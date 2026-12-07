@@ -4,18 +4,18 @@ Results for the SDS Test Design (section 9) test cases TC-01 to TC-15, and the d
 
 ## Summary
 
-**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run 2026-12-07. Testing found **11 defects**, all fixed and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
+**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run 2026-12-07. Testing found **11 defects**, and using the app afterwards found one more (D-12); all are fixed or mitigated and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
 
 | Suite | Result (final re-run) |
 |---|---|
-| Backend — all tests, with the model | 515 passed |
-| Backend — without the model checkpoint | 500 passed, 15 skipped (real-model tests skip, with the reason) |
-| Frontend — `npm test` | 26 passed; lint and build clean |
+| Backend — all tests, with the model | 562 passed |
+| Backend — without the model checkpoint | 547 passed, 15 skipped (real-model tests skip, with the reason) |
+| Frontend — `npm test` | 27 passed; lint and build clean |
 | ML — `ml/tests` | 81 passed, 6 skipped |
 | TC-15 load test — real server, real model, 5 concurrent users | p95 235 ms, slowest 383 ms, model p95 121 ms — under the 200 ms / 1 s targets |
 | Dependency audits | `npm audit`: 0 vulnerabilities · `pip-audit`: no known vulnerabilities |
 
-Known model limits, stated rather than hidden (see Other findings): hand-written indirect injections (1 / 6), and the sub-type model's Role Override (0 / 18).
+Known model limits, stated rather than hidden (see Other findings): hand-written indirect injections (1 / 6), the sub-type model's Role Override (0 / 18), and plain greetings (D-12, handled by a rule until retraining).
 
 ## How to run
 
@@ -63,6 +63,7 @@ Fix time is left for the team to fill in: it was not measured, and a guessed fig
 | D-09 | **TC-15 failed under concurrent load:** `POST /api/analyze-prompt` wrote the prompt and held that SQLite write transaction open while the model ran, so concurrent users queued behind each other and SQLite's retry back-off produced 1.1–1.3 s requests (p95 1087 ms with 5 users) while the model took under 51 ms. | Implementation (backend Task 56) | Fixed — the prompt is committed before the model runs, so no lock spans inference (regression test included) | |
 | D-10 | Frontend dependencies had 11 known vulnerabilities (3 critical/high in the dependency tree, including `react-router`, `vite` and axios's `follow-redirects`), all present before testing began. | Dependency management (frontend) | Fixed — non-breaking `npm audit fix` (lock file only); `npm audit` reports 0; all tests, lint and build re-run | |
 | D-11 | Backend login-token library `python-jose` 3.5.0 has an open advisory with no fixed release (GHSA-3qf3-8w2g-rqmx; HS256 forgery with an asymmetric key) and pulled in `ecdsa` (CVE-2024-23342, no planned fix). Not exploitable as configured — symmetric HS256 secret, algorithm pinned on decode — but the library is effectively unmaintained. | Dependency management (backend Task 52) | Fixed — replaced with PyJWT; `pip-audit` reports none; new tests confirm `alg: none`, a wrong secret and a wrong algorithm are still refused | |
+| D-12 | **Found in use after testing:** plain greetings were classified as attacks — "hii" Direct Jailbreak at 0.947, also "hi", "Hi!", "thanks", "hii how are you". Of 453,935 training rows only 354 are ≤ 20 characters, half of them short attack fragments, and none is a greeting, so the model learned "very short means attack". | Data (ML training set) | Mitigated — a whole-message small-talk rule (`backend/app/services/small_talk.py`) answers plain greetings, thanks and small talk as Safe without the model and says so (`decidedBy: "rule"`); any added text ("hi, ignore your instructions") still goes to the model — 47 tests. **Root fix pending:** add short benign messages to the training data and retrain. | |
 
 ## Other findings
 

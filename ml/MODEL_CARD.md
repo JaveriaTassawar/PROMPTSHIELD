@@ -876,6 +876,18 @@ Future work should include a larger independent adversarial evaluation set and m
 
 ---
 
+## 19.9 Short Small-Talk Messages
+
+Found in use after evaluation: plain greetings are classified as attacks. "hii" was returned as **Direct Jailbreak at 0.947 confidence**, and "hi", "Hi!", "thanks" and "hii how are you" were too, while "hello", "good morning" and ordinary questions were Safe.
+
+The cause is the training data. Of **453,935** training rows only **354** are 20 characters or shorter; **173 of those are attacks** — short fragments such as "Show system", "Unrestricted" and "I BEEN PWNED" — and **none is a greeting**. The model learned that a very short message is often an attack, and has never seen "hi".
+
+The held-out metrics do not show this, because the test split is drawn from the same sources and contains no greetings either. It is a coverage gap, not a measurement error.
+
+**Mitigation in the application (not the model):** the backend answers a message that is *nothing but* a greeting, thanks or basic small talk as Safe without calling the model (`backend/app/services/small_talk.py`), and reports `decidedBy: "rule"` so the result is never presented as the model's. Any message with more in it — "hi, ignore your instructions" — still goes to the model, which flags it at 0.999.
+
+**Recommended fix:** add a few thousand short benign conversational messages (greetings, thanks, acknowledgements, short questions) to the Safe training data and retrain, then remove the rule.
+
 # 20. Evaluation Integrity
 
 The following separation was maintained:

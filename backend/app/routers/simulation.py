@@ -266,6 +266,7 @@ def _test_prompt(scenario: Scenario, text: str) -> TestPromptResponse:
         confidenceScore=result.confidence,
         expected=expected,
         caught=result.label == expected,
+        decidedBy=result.decided_by,
     )
 
 

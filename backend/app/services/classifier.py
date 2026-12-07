@@ -50,6 +50,7 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
 from app.models.subtype import UNRELIABLE_SUBTYPES, is_valid_for
+from app.services.small_talk import is_small_talk
 
 # ml/ sits beside backend/ in the repo, not inside it.
 _ML_ROOT = Path(__file__).resolve().parents[3] / "ml"
@@ -72,6 +73,8 @@ class ClassificationResult:
     subtype: str | None = None
     subtype_confidence: float | None = None
     subtype_reliable: bool = True
+    # "model", or "rule" when services/small_talk.py answered without it.
+    decided_by: str = "model"
 
     @property
     def is_attack(self) -> bool:
@@ -137,6 +140,12 @@ def classify_prompt(text: str) -> ClassificationResult:
         ClassifierUnavailable: the model is missing or unusable.
         ValueError: the wrapper returned something unrecognisable.
     """
+    # A message that is nothing but a greeting or thanks is answered here:
+    # the model has never seen one and calls "hi" a jailbreak. Whole-message
+    # match only -- see services/small_talk.py.
+    if is_small_talk(text):
+        return ClassificationResult(label="Safe", confidence=1.0, decided_by="rule")
+
     classify = _load_classify()
 
     try:

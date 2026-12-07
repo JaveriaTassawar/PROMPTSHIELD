@@ -55,3 +55,18 @@ describe('Prompt classification', () => {
     expect(within(result).getByText(response.severity)).toBeInTheDocument()
   })
 })
+
+describe('Small talk', () => {
+  it('says when a greeting was answered without the model', async () => {
+    analyzePrompt.mockResolvedValue({
+      promptId: 2, classification: 'Safe', subtype: null, severity: 'Low', confidenceScore: 1, decidedBy: 'rule',
+    })
+    const user = userEvent.setup()
+
+    renderWithAuth({ '/analyzer': <AnalyzerPage /> }, { path: '/analyzer' })
+    await user.type(screen.getByLabelText('Prompt to analyze'), 'hii')
+    await user.click(screen.getByRole('button', { name: /analyze prompt/i }))
+
+    expect(await screen.findByText(/recognised as a greeting or small talk/i)).toBeInTheDocument()
+  })
+})

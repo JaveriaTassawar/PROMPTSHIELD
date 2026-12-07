@@ -76,6 +76,7 @@ def classify(
         subtype=result.subtype,
         subtypeConfidence=result.subtype_confidence,
         subtypeReliable=result.subtype_reliable,
+        decidedBy=result.decided_by,
     )
 
 

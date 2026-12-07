@@ -138,8 +138,12 @@ def analyze_prompt(
             detail=str(exc),
         ) from exc
 
+    # Not recorded when the small-talk rule answered: no model ran, and a
+    # ~0 ms sample would pull the measured model average down.
     latency_ms = (
-        (time.perf_counter() - started) * 1000.0 if was_warm else None
+        (time.perf_counter() - started) * 1000.0
+        if was_warm and result.decided_by == "model"
+        else None
     )
 
     prompt.status = "analyzed"
@@ -203,6 +207,7 @@ def analyze_prompt(
         confidenceScore=result.confidence,
         subtypeConfidence=result.subtype_confidence,
         subtypeReliable=result.subtype_reliable,
+        decidedBy=result.decided_by,
         safePromptSuggestion=(
             suggestion.suggested_prompt if suggestion is not None else None
         ),

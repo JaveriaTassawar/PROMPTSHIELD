@@ -24,6 +24,12 @@ function SafeResultDetails({ result, detection }) {
           </div>
         </div>
         <ConfidenceMeter percent={toConfidencePercent(result.confidenceScore)} variant={detection.variant} />
+        {/* Plain small talk is answered by a rule, not the model -- say so. */}
+        {result.decidedBy === 'rule' && (
+          <p className="text-xs text-fg-subtle">
+            Recognised as a greeting or small talk, which carries no instructions — answered without the detection model.
+          </p>
+        )}
       </div>
 
       <div>
