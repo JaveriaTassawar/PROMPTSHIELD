@@ -388,5 +388,5 @@ _All prior tracks must be merged to main before this stage — the one part of t
 ✅ Task 97 — TC-11, TC-12 (simulation sandbox, admin dashboard analytics) — **done** (both failed first; fixed D-07, sandbox now accepts the learner's own test prompts, and D-08, admin system analytics with severity metrics added; results in `docs/TEST_RESULTS.md`)
 ✅ Task 98 — TC-13, TC-14, TC-15 (detection results stored, learning progress view, response time under load) — **done** (all pass; TC-15 failed first under concurrent load — D-09, a SQLite write lock held during inference, fixed: concurrent p95 232–291 ms; results in `docs/TEST_RESULTS.md`)
 ✅ Task 99 — Fix failing cases — **done** (all 15 test cases pass; closed D-10, 11 frontend dependency vulnerabilities, and D-11, python-jose replaced with PyJWT; final re-run backend 515 / frontend 26 / ML 81; `docs/TEST_RESULTS.md` has the summary and the Appendix B defect log)
-🔵 Task 100 — Finalize README
-🟡 Task 101 — Tag release for submission
+✅ Task 100 — Finalize README — **done** (real Task 31 figures, 15/15 test result, response times, MODEL_CARD link, quick start, tests, ML pipeline, known limitations; stale roles, dataset size and model-card path fixed)
+🔵 Task 101 — Tag release for submission

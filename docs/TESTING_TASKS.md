@@ -54,6 +54,6 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 99** — Fix failing cases — **done** (2026-12-07). Every test case already passed after Tasks 93–98, so this closed the open findings and re-ran everything. **D-10:** 11 known frontend dependency vulnerabilities fixed by a non-breaking `npm audit fix` (0 remain). **D-11:** `pip-audit` found `python-jose` (open advisory, no fix) and `ecdsa` — not exploitable as configured, but replaced with the maintained PyJWT, with new tests for `alg: none`, wrong secret and wrong algorithm. Final re-run: backend 515, frontend 26, ML 81 passing; load test p95 235 ms. Summary and defect log in [`TEST_RESULTS.md`](TEST_RESULTS.md).
 
-🔵 **Task 100** — Finalise `README.md` — setup steps for all three tracks, the real accuracy numbers from ML Task 31, and a link to `MODEL_CARD.md`.
+✅ **Task 100** — Finalise `README.md` — **done** (2026-12-08). Rewritten for examiners as well as the team: project summary, the **real Task 31 figures** (99.11% accuracy, weighted F1 0.9911, macro F1 0.9756, per-class table, on 42,690 held-out real-world prompts), the 15/15 test result and measured response times, a link to [`ml/MODEL_CARD.md`](../ml/MODEL_CARD.md), quick start for backend, frontend and model (detail stays in `SETUP.md`), how to run every test suite, the real ML pipeline, and known limitations stated openly. Fixed stale content: team roles (the reassignment), the "2M-row" dataset line, the wrong model-card path, and an `evaluate.py` command missing its required arguments. Every command, path and link checked against the code.
 
-🟡 **Task 101** — Tag the release for submission (e.g. `v1.0-fyp-submission`).
+🔵 **Task 101** — Tag the release for submission (e.g. `v1.0-fyp-submission`).
