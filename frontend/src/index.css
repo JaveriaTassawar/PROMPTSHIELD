@@ -163,10 +163,16 @@
 }
 
 /* Frosted card surface (border and shadow come from utilities, see Card). */
+
 @utility glass {
-  background-color: rgb(19 26 46 / 0.78);
+  background-color: color-mix(
+    in srgb,
+    var(--color-surface) 88%,
+    transparent
+  );
   backdrop-filter: blur(14px);
 }
+
 
 /* Faint dot grid that fades out towards the edges. */
 @utility bg-grid {
@@ -208,4 +214,71 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* ========================================
+   PROMPTSHIELD LIGHT THEME
+   ======================================== */
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Backgrounds */
+  --color-canvas: #f6f8fc;
+  --color-surface: #ffffff;
+  --color-surface-raised: #edf2fa;
+  --color-border: #d9e2ef;
+
+  /* Brand colours */
+  --color-primary: #6941d9;
+  --color-primary-hover: #5831c3;
+  --color-indigo: #4f46e5;
+  --color-accent: #6941d9;
+  --color-cyan: #087f96;
+
+  /* Text */
+  --color-fg: #17233b;
+  --color-fg-muted: #53627a;
+  --color-fg-subtle: #64748b;
+
+  /* Detection states */
+  --color-safe: #15803d;
+  --color-danger: #dc2626;
+  --color-warning: #a16207;
+
+  /* Shadows */
+  --shadow-card: 0 2px 8px rgb(24 39 75 / 0.08);
+  --shadow-glow:
+    0 0 0 1px rgb(105 65 217 / 0.12),
+    0 8px 24px -8px rgb(105 65 217 / 0.18);
+  --shadow-glow-strong:
+    0 0 0 1px rgb(105 65 217 / 0.2),
+    0 10px 32px -8px rgb(105 65 217 / 0.25);
+}
+
+
+/* Light mode: form controls and cards */
+
+:root[data-theme='light'] input,
+:root[data-theme='light'] textarea,
+:root[data-theme='light'] select {
+  background-color: #ffffff;
+  color: #17233b;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme='light'] input::placeholder,
+:root[data-theme='light'] textarea::placeholder {
+  color: #64748b;
+}
+
+
+/* Scanner contrast in light mode */
+
+:root[data-theme='light'] .scanner-contrast {
+  background: radial-gradient(
+    circle,
+    rgba(124, 58, 237, 0.10),
+    transparent 70%
+  );
 }

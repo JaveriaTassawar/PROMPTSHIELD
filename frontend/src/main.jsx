@@ -1,16 +1,21 @@
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-// Bundled locally (no network needed): Inter for UI text, JetBrains Mono for technical labels.
+
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
+
 import './index.css'
 import App from './App.jsx'
+import { ThemeProvider } from './components/ThemeProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ThemeProvider>
   </StrictMode>,
 )

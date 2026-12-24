@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import Logo from './Logo.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import PreviewStatus from './PreviewStatus.jsx'
 import SidebarNav from './SidebarNav.jsx'
 import { MenuIcon, XIcon } from './icons.jsx'
@@ -73,8 +74,15 @@ function AppLayout() {
           <SidebarNav />
         </div>
         <div className="border-t border-border/60 px-4 py-4">
-          <PreviewStatus />
-        </div>
+  <div className="mb-4 flex items-center justify-between">
+    <span className="text-sm font-medium text-fg-muted">
+      Appearance
+    </span>
+    <ThemeToggle />
+  </div>
+
+  <PreviewStatus />
+</div>
       </aside>
 
       {/* Everything behind the drawer is inert while it is open */}
@@ -101,7 +109,10 @@ function AppLayout() {
               <span className="min-w-0 truncate text-sm font-medium text-fg-muted">{currentSection.label}</span>
             </>
           )}
-          <PreviewStatus compact className="ml-auto hidden shrink-0 sm:inline-flex" />
+          <div className="ml-auto flex items-center gap-2">
+  <ThemeToggle />
+  <PreviewStatus compact className="hidden shrink-0 sm:inline-flex" />
+</div>
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
