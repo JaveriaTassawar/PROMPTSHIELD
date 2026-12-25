@@ -115,8 +115,10 @@ function UserManagementTable({ version, currentUserId, onManage, onForbidden }) 
                 </td>
                 <td className="py-2.5 text-right">
                   <Button type="button" variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => onManage(user.id)}>
-                    Manage
-                    <span className="sr-only"> {user.name ?? user.email}</span>
+                    Manage{' '}
+                    {/* The space sits outside the span: some accessibility engines
+                        drop a span's leading space and read "ManageSara". */}
+                    <span className="sr-only">{user.name ?? user.email}</span>
                   </Button>
                 </td>
               </tr>
