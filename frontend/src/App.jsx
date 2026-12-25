@@ -9,7 +9,7 @@ import PageLoading from './components/PageLoading.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import AnalyzerPage from './pages/AnalyzerPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
-import HomePage from './pages/HomePage.jsx'
+import SplashPage from './pages/SplashPage.jsx'
 import LearningHubPage from './pages/LearningHubPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -28,7 +28,7 @@ function App() {
     <AuthProvider>
       <AmbientBackground />
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<SplashPage />} />
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />

@@ -26,14 +26,14 @@ function AnalyticsPage() {
   const sample = stats?.sample === true
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Live'
+  if (status === 'success') dataState = sample ? 'Sample data' : 'Connected'
 
-  let totalNote = ''
+  let totalNote = 'Loading dashboard statistics'
   if (status === 'error') totalNote = 'Could not be loaded'
   else if (sample) totalNote = 'Sample value · not real'
   else if (status === 'success') totalNote = 'Prompts analysed'
 
-  let responseNote = ''
+  let responseNote = 'Loading response times'
   if (status === 'error') responseNote = 'Could not be loaded'
   else if (sample && stats.avgResponseTimeMs != null) responseNote = 'Sample value · not measured'
   else if (status === 'success') {

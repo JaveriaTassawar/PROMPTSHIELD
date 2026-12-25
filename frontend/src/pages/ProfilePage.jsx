@@ -21,7 +21,7 @@ function ProfilePage() {
   const sample = profile?.sample === true
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Live'
+  if (status === 'success') dataState = sample ? 'Sample data' : 'Connected'
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">

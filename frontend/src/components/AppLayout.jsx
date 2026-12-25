@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import Logo from './Logo.jsx'
 import AccountPanel from './AccountPanel.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
+import PreviewStatus from './PreviewStatus.jsx'
 import SidebarNav from './SidebarNav.jsx'
 import { MenuIcon, XIcon } from './icons.jsx'
 import { NAV_ITEMS } from '../config/navigation.js'
 
 // Layout route for the signed-in app (Task 74). Wide screens (lg and up) get a
 // persistent sidebar; narrower screens get a top bar with a slide-in drawer.
-// Both end with the signed-in account and Sign out (Task 107).
+// Both end with the theme toggle, the backend status and the signed-in
+// account with Sign out (Task 107).
 function AppLayout() {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -73,6 +76,11 @@ function AppLayout() {
           <SidebarNav />
         </div>
         <div className="border-t border-border/60 px-4 py-4">
+          <div className="mb-4 flex items-center justify-between">
+            <span className="text-sm font-medium text-fg-muted">Appearance</span>
+            <ThemeToggle />
+          </div>
+          <PreviewStatus className="mb-4" />
           <AccountPanel />
         </div>
       </aside>
@@ -101,6 +109,10 @@ function AppLayout() {
               <span className="min-w-0 truncate text-sm font-medium text-fg-muted">{currentSection.label}</span>
             </>
           )}
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <PreviewStatus compact className="hidden shrink-0 sm:inline-flex" />
+          </div>
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 focus:outline-none sm:px-6 lg:px-10 lg:py-10">
