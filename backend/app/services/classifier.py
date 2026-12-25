@@ -196,7 +196,13 @@ def is_available() -> bool:
 
     Used by /health so a misconfigured deployment is visible before the
     first analyse request rather than after it.
+
+    Checks the checkpoint is on disk without loading it. Importing the ML
+    package alone would report a wrong path as available.
     """
+    model_path = get_settings().model_path
+    if model_path and not (Path(model_path) / "config.json").is_file():
+        return False
     try:
         _load_classify()
         return True

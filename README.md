@@ -51,7 +51,8 @@ Measured with a real server and the real model on a CPU-only laptop ([`backend/s
 - **Aria:** explains what happened, why it is dangerous and what to do next, with Do and Don't lists.
 - **Simulation Lab:** scripted attack scenarios scanned turn by turn by the real model. Learners can also test their own prompts to see whether PromptShield catches them.
 - **Learning Hub:** nine modules with progress and XP, saved to the account.
-- **Analytics:** each user's own statistics. Admins also get system-wide analytics and user management.
+- **Analytics:** each user's own statistics. Admins also get system-wide analytics.
+- **Admin panel:** a live overview (active users, 24-hour figures, activity over time, an event feed and what needs attention), search and manage accounts (role, deactivation, deletion, one-time password-reset links), live backend, database and model health, and an audit log of every change.
 - **Reports:** CSV downloads of one analysis or of a user's full history.
 - **Accounts:** registration, sign-in and sign-out with server-side token revocation, plus roles.
 
@@ -98,14 +99,14 @@ npm run dev
 
 **The model.** The weights are not in git. Download `run01_ck28371` from the Google Drive link in [`ml/MODEL_CARD.md`](ml/MODEL_CARD.md) into `ml/models/`, then follow SETUP.md section 6. Without the model, everything works except classification, which returns a clear 503 ("model not running").
 
-**Admin access.** Register in the app, then run `.venv\Scripts\python.exe -m app.seed.make_admin you@example.com` from `backend/`. Registration never offers admin.
+**Admin access.** Run `.venv\Scripts\python.exe -m app.seed.make_admin --create "Full Name" name.admin@example.com` from `backend/`, once per admin. Registration never offers admin.
 
 ## Running the tests
 
 | Suite | Command | Expected |
 |---|---|---|
-| Backend | `cd backend` then `.venv\Scripts\python.exe -m pytest -q` | 562 passed with the model (547 passed + 15 skipped without it) |
-| Frontend | `cd frontend` then `npm test` | 27 passed |
+| Backend | `cd backend` then `.venv\Scripts\python.exe -m pytest -q` | 605 passed, 16 skipped without the model |
+| Frontend | `cd frontend` then `npm test` | 61 passed |
 | ML | `cd ml` then `.venv\Scripts\python.exe -m pytest tests/ -q` | 81 passed |
 | Response time | `cd backend` then `.venv\Scripts\python.exe scripts\tc15_load_test.py --model ..\ml\models\run01_ck28371` | PASS |
 

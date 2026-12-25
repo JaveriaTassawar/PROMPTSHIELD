@@ -5,6 +5,7 @@ const VARIANTS = {
     'bg-linear-to-r from-primary to-indigo text-white shadow-glow enabled:hover:shadow-glow-strong',
   secondary:
     'border border-border bg-surface/80 text-fg enabled:hover:border-accent/50 enabled:hover:bg-surface-raised',
+  danger: 'border border-danger/50 bg-danger/10 text-danger enabled:hover:bg-danger/20',
   ghost: 'text-fg-muted enabled:hover:bg-surface-raised enabled:hover:text-fg',
 }
 

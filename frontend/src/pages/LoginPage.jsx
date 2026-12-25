@@ -23,6 +23,15 @@ function validate({ email, password }) {
   return errors
 }
 
+// Back to wherever the route guard interrupted them (RequireAuth decision 2).
+// Otherwise admins start at the Admin panel and everyone else at the dashboard.
+// A non-admin is never sent to /admin, even if that is where they came from.
+function landingPage(user, from) {
+  const isAdmin = user?.role === 'admin'
+  if (from && (isAdmin || !from.startsWith('/admin'))) return from
+  return isAdmin ? '/admin' : '/dashboard'
+}
+
 function LoginPage() {
   const [values, setValues] = useState({ email: '', password: '' })
   const [submitted, setSubmitted] = useState(false)
@@ -60,11 +69,9 @@ function LoginPage() {
 
     setStatus('submitting')
     try {
-      await login({ email: values.email, password: values.password })
+      const user = await login({ email: values.email, password: values.password })
       setStatus('success')
-      // Back to wherever the route guard interrupted them, not a
-      // generic landing page. See RequireAuth decision 2.
-      navigate(location.state?.from ?? '/dashboard', { replace: true })
+      navigate(landingPage(user, location.state?.from), { replace: true })
     } catch (error) {
       // The backend returns the same 401 for a wrong password and an
       // unknown email, on purpose -- so there is nothing to tell apart

@@ -123,7 +123,7 @@ def test_a_forged_admin_claim_is_refused(
 
     client.post("/api/register", json=dict(ACCOUNT, email="liar@ucp.edu.pk"))
     user = db_session.query(User).filter_by(email="liar@ucp.edu.pk").one()
-    lying = create_access_token(user.user_id, "admin")
+    lying = create_access_token(user.user_id, "admin", session_stamp=user.session_stamp)
 
     assert client.get("/api/admin/users", headers=auth(lying)).status_code == 403
 
@@ -163,8 +163,8 @@ def test_response_reuses_the_user_model() -> None:
     from app.schemas.admin import AdminUserListResponse
     from app.schemas.auth import UserResponse
 
-    annotation = AdminUserListResponse.model_fields["users"].annotation
-    assert UserResponse in getattr(annotation, "__args__", (annotation,))
+    (row,) = AdminUserListResponse.model_fields["users"].annotation.__args__
+    assert issubclass(row, UserResponse)
 
 
 def test_other_users_are_visible_to_an_admin(

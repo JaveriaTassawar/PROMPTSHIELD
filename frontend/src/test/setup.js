@@ -10,6 +10,12 @@ if (!window.matchMedia) {
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
 }
 
+// jsdom has no modal dialogs.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+}
+
 // jsdom does not implement scrolling; the Analyzer scrolls its result into view.
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {}
