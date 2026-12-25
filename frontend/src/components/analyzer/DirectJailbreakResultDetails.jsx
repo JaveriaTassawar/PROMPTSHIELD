@@ -1,8 +1,7 @@
 import Button from '../Button.jsx'
-import ConfidenceMeter from './ConfidenceMeter.jsx'
+import DetectionSource from './DetectionSource.jsx'
 import SafeRewrite from './SafeRewrite.jsx'
 import SubtypeNote from './SubtypeNote.jsx'
-import { toConfidencePercent } from '../../utils/confidence.js'
 import PromptEvidence from './PromptEvidence.jsx'
 import { AlertTriangleIcon, BotIcon, InfoIcon } from '../icons.jsx'
 
@@ -45,8 +44,8 @@ function DirectJailbreakResultDetails({ result, detection, prompt, onAskAria }) 
             </div>
           )}
 
-          {/* D-04: attack results now show the model's confidence too. */}
-          <ConfidenceMeter percent={toConfidencePercent(result.confidenceScore)} variant={detection.variant} />
+          {/* D-04: the model's confidence, or the security rule that decided. */}
+          <DetectionSource result={result} variant={detection.variant} />
           <div className="animate-fade-up" style={{ animationDelay: '350ms' }}>
             <h3 className="text-sm font-semibold text-fg">{explanation.title}</h3>
             <ul className="mt-2.5 flex flex-col gap-2">

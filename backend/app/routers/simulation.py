@@ -64,7 +64,11 @@ from app.schemas.simulation import (
     SimulateResponse,
     TestPromptResponse,
 )
-from app.services.classifier import ClassifierUnavailable, classify_prompt
+from app.services.classifier import (
+    ClassifierUnavailable,
+    classify_prompt,
+    security_rule_fields,
+)
 
 router = APIRouter(prefix="/api", tags=["simulation"])
 
@@ -267,6 +271,7 @@ def _test_prompt(scenario: Scenario, text: str) -> TestPromptResponse:
         expected=expected,
         caught=result.label == expected,
         decidedBy=result.decided_by,
+        **security_rule_fields(result),
     )
 
 

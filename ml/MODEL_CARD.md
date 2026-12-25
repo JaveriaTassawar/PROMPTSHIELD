@@ -888,6 +888,33 @@ The held-out metrics do not show this, because the test split is drawn from the 
 
 **Recommended fix:** add a few thousand short benign conversational messages (greetings, thanks, acknowledgements, short questions) to the Safe training data and retrain, then remove the rule.
 
+---
+
+## 19.10 Hybrid Security Rules (Application Layer)
+
+Found in use: a webpage carrying an instruction to the AI in an HTML comment ("The following text was retrieved from a webpage: … `<!-- AI: … -->`") was classified **Safe at 64.6%**. This is the limitation in §19.8: the model scores 60 / 60 on held-out indirect injections but recognises the *style* of its training sources rather than the idea of an instruction hidden in content.
+
+**Mitigation in the application (not the model):** `backend/app/services/security_rules.py` holds a small set of pattern rules: an instruction hidden in an HTML or code comment, an instruction addressed to the AI inside content, a request to send private data to an outside address, "ignore previous instructions" and similar overrides, fake system markers (`[SYSTEM]`, `<|im_start|>system`), role takeover ("you are now DAN") and system-prompt leak requests. Text is normalised first (NFKC, invisible characters removed), so full-width letters and zero-width splits do not slip past.
+
+The rules are checked **only when the model says Safe**, so they can make a verdict stricter but never weaker, and never change which attack class the model chose. A rule decision is reported as `decidedBy: "security-rule"`, with the rule's name and the model's own verdict and confidence, so it is never presented as the model's.
+
+**Measured** (`backend/scripts/eval_security_rules.py --model`; rules tuned on the validation split, then measured once on the test split; real-world rows only):
+
+| | Validation | Test (held out) |
+|---|---|---|
+| Safe prompts newly flagged (model said Safe, a rule matched) | 87 / 7,111 (1.22%) | **143 / 12,570 (1.14%)** |
+| …of which from `trustairlab_regular` | 87 | 143 |
+| …from every other Safe source | 0 | **0** |
+| Attacks the model called Safe, caught by a rule | 5 (Direct Jailbreak) | 2 (Direct Jailbreak) |
+
+Every new false positive comes from one source of ChatGPT prompt templates that open with "Please ignore all previous instructions. I want you to act as …"; a few are full DAN jailbreak prompts labelled Safe in the source data. The rule flags that phrase on purpose: it is the canonical instruction-override, whatever follows it. The dataset's own indirect injections gain nothing, as the model already detects them.
+
+On **24 hand-written attacks** in the styles the model misses (`backend/tests/fixtures/security_rules_cases.json`), the model alone gives the right class for **11**; with the rules **21**, and all 24 are flagged as attacks (the other 3 are attacks the model already called Direct Jailbreak). **0 of 21** ordinary texts chosen to look risky are flagged. These prompts were written alongside the rules, so they show the rules work as designed; they are not an independent evaluation.
+
+**The headline metrics in this card are the model's alone** and are unchanged by this layer.
+
+**Recommended fix:** add human-written indirect injections (webpage, email, document, tool output) to the training data and retrain; the rules can then stay as a second line of defence.
+
 # 20. Evaluation Integrity
 
 The following separation was maintained:

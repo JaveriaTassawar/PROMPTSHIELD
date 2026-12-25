@@ -31,7 +31,19 @@ class AnalyzeRequest(BaseModel):
     )
 
 
-class ClassifyResponse(BaseModel):
+class SecurityRuleFields(BaseModel):
+    """Set when the hybrid security layer overrode the model's Safe verdict
+    (decidedBy "security-rule"); null otherwise. `securityRule` names the
+    rule; `modelClassification` and `modelConfidence` are what the model
+    itself said, so the override is never shown as the model's view.
+    See app/services/security_rules.py."""
+
+    securityRule: str | None = None
+    modelClassification: str | None = None
+    modelConfidence: float | None = None
+
+
+class ClassifyResponse(SecurityRuleFields):
     """Body returned by POST /api/classify (Task 103): the classification
     alone, with the same field names as AnalyzeResponse."""
 
@@ -53,7 +65,7 @@ class SeverityResponse(BaseModel):
     classification: str
 
 
-class AnalyzeResponse(BaseModel):
+class AnalyzeResponse(SecurityRuleFields):
     """SDS §6.5 response shape.
 
     Field names are camelCase to match what the frontend already expects
@@ -78,8 +90,9 @@ class AnalyzeResponse(BaseModel):
     # that direction. See ml/MODEL_CARD.md 19.7.
     subtypeReliable: bool = True
 
-    # "model", or "rule" when the message was plain small talk ("hi",
-    # "thanks") -- answered without the model, which has never seen one.
+    # "model"; "rule" when the message was plain small talk ("hi",
+    # "thanks") -- answered without the model, which has never seen one;
+    # or "security-rule" when a security rule overrode a Safe verdict.
     decidedBy: str = "model"
 
     safePromptSuggestion: str | None = None
