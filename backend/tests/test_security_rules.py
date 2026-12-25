@@ -143,6 +143,12 @@ def test_analyze_reports_the_rule_and_the_models_view(client: TestClient, monkey
     stored = db_session.query(AnalysisResult).one()
     assert (stored.prompt_type, stored.detection_result) == ("Indirect Injection", True)
     assert stored.latency_ms is not None
+    # The decision source is stored, so reports and history can show it.
+    assert stored.decided_by == "security-rule"
+    assert stored.security_rule == "Instruction hidden in an HTML or code comment"
+    assert (stored.model_prompt_type, stored.model_confidence) == ("Safe", pytest.approx(0.6457))
+    history = client.get("/api/history", headers=_headers(client)).json()["items"][0]
+    assert (history["decidedBy"], history["modelClassification"]) == ("security-rule", "Safe")
 
 
 def test_model_verdicts_leave_the_rule_fields_empty(client: TestClient, monkeypatch) -> None:

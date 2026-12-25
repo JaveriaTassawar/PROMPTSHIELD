@@ -101,7 +101,9 @@ def test_api_reports_that_the_rule_decided(client: TestClient, monkeypatch, db_s
     assert body["decidedBy"] == "rule"
     assert body["safePromptSuggestion"] is None
     # No model ran, so no latency sample is recorded.
-    assert db_session.query(AnalysisResult).one().latency_ms is None
+    stored = db_session.query(AnalysisResult).one()
+    assert stored.latency_ms is None
+    assert (stored.decided_by, stored.security_rule, stored.model_prompt_type) == ("rule", None, None)
 
 
 def test_model_answers_report_model(client: TestClient, monkeypatch) -> None:

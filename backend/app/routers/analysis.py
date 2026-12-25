@@ -157,6 +157,10 @@ def analyze_prompt(
         severity_level=result.severity,
         confidence_score=result.confidence,
         latency_ms=latency_ms,
+        decided_by=result.decided_by,
+        security_rule=result.security_rule,
+        model_prompt_type=result.model_label,
+        model_confidence=result.model_confidence,
     )
     db.add(analysis)
     db.flush()
@@ -471,6 +475,10 @@ def history(
                 severity=analysis.severity_level if analysis else None,
                 confidenceScore=analysis.confidence_score if analysis else None,
                 analysedAt=analysis.analysed_at if analysis else None,
+                decidedBy=analysis.decided_by if analysis else None,
+                securityRule=analysis.security_rule if analysis else None,
+                modelClassification=analysis.model_prompt_type if analysis else None,
+                modelConfidence=analysis.model_confidence if analysis else None,
                 safePromptSuggestion=(
                     suggestion.suggested_prompt if suggestion else None
                 ),
