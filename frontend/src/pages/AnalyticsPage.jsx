@@ -12,7 +12,7 @@ const NAV_ITEM = findNavItem('/analytics')
 
 const DATA_STATE = {
   loading: 'Loading',
-  unavailable: 'API not connected',
+  unavailable: 'Unavailable',
   error: 'Could not load',
 }
 
@@ -25,14 +25,16 @@ function AnalyticsPage() {
   const sample = stats?.sample === true
 
   let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Local preview'
+  if (status === 'success') {
+  dataState = sample ? 'Sample data' : 'Connected'
+}
 
-  let totalNote = 'Dashboard API not connected yet'
+  let totalNote = 'Loading dashboard statistics'
   if (status === 'error') totalNote = 'Could not be loaded'
   else if (sample) totalNote = 'Sample value · not real'
   else if (status === 'success') totalNote = 'Prompts analysed'
 
-  let responseNote = 'No measured source yet'
+  let responseNote = 'No measured response times available yet'
   if (sample && stats.avgResponseTimeMs != null) responseNote = 'Sample value · not measured'
 
   return (
