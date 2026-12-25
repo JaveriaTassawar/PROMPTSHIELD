@@ -37,6 +37,7 @@ from app.services.classifier import (
     ClassificationResult,
     ClassifierUnavailable,
     classify_prompt,
+    security_rule_fields,
 )
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -77,6 +78,7 @@ def classify(
         subtypeConfidence=result.subtype_confidence,
         subtypeReliable=result.subtype_reliable,
         decidedBy=result.decided_by,
+        **security_rule_fields(result),
     )
 
 

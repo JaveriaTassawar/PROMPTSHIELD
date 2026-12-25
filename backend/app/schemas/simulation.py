@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.schemas.analysis import MAX_PROMPT_CHARS
+from app.schemas.analysis import MAX_PROMPT_CHARS, SecurityRuleFields
 
 
 class ScenarioSummary(BaseModel):
@@ -83,7 +83,7 @@ class SimulateRequest(BaseModel):
         return self
 
 
-class TestPromptResponse(BaseModel):
+class TestPromptResponse(SecurityRuleFields):
     """The verdict on a learner's own test prompt (TC-11).
 
     `expected` is the attack class this scenario teaches; `caught` is

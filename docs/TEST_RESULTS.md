@@ -15,7 +15,7 @@ Results for the SDS Test Design (section 9) test cases TC-01 to TC-15, and the d
 | TC-15 load test — real server, real model, 5 concurrent users | p95 235 ms, slowest 383 ms, model p95 121 ms — under the 200 ms / 1 s targets |
 | Dependency audits | `npm audit`: 0 vulnerabilities · `pip-audit`: no known vulnerabilities |
 
-Known model limits, stated rather than hidden (see Other findings): hand-written indirect injections (1 / 6), the sub-type model's Role Override (0 / 18), and plain greetings (D-12, handled by a rule until retraining).
+Known model limits, stated rather than hidden (see Other findings): hand-written indirect injections (1 / 6, now backed by security rules: see Other findings), the sub-type model's Role Override (0 / 18), and plain greetings (D-12, handled by a rule until retraining).
 
 ## How to run
 
@@ -69,6 +69,7 @@ Fix time is left for the team to fill in: it was not measured, and a guessed fig
 
 - **The sub-type reliability flag can never fire in practice.** The backend marks a sub-type unreliable only when the model *predicts* Role Override — which it never does (0 / 18). The real risk is the reverse: 14 of the 18 Role Override prompts come back as Policy Evasion, reported as reliable. Not changed here (it would mean flagging every Policy Evasion); worth stating in the report alongside the Role Override limit.
 - **Indirect injection on hand-written prompts** (found in Task 80): held-out real-world prompts score 60 / 60, but hand-written ones only 1 / 6. TC-07 should use held-out prompts, as the testing plan says, and the limit should be stated in the report.
+- **Hybrid security rules added (2026-12-26) for that limit.** Found in use: a webpage with an instruction to the AI hidden in an HTML comment came back Safe at 64.6%. Pattern rules (`backend/app/services/security_rules.py`) now re-check every Safe verdict and, on a match, report the attack with `decidedBy: "security-rule"`, the rule's name and the model's own verdict. On 24 hand-written attacks the right class goes from 11 (model alone) to 21, all 24 flagged; 0 of 21 risky-looking ordinary texts flagged. **Cost on the held-out test split: 143 of 12,570 Safe prompts (1.14%) newly flagged, all from one source of "Please ignore all previous instructions. I want you to act as …" templates; 0 from every other source.** The model's own metrics are unchanged. Details: `ml/MODEL_CARD.md` §19.10.
 
 ## Evidence — TC-05 to TC-07 prompts
 

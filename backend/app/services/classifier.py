@@ -50,6 +50,7 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
 from app.models.subtype import UNRELIABLE_SUBTYPES, is_valid_for
+from app.services.security_rules import check as check_security_rules
 from app.services.small_talk import is_small_talk
 
 # ml/ sits beside backend/ in the repo, not inside it.
@@ -73,8 +74,14 @@ class ClassificationResult:
     subtype: str | None = None
     subtype_confidence: float | None = None
     subtype_reliable: bool = True
-    # "model", or "rule" when services/small_talk.py answered without it.
+    # "model"; "rule" when services/small_talk.py answered without it; or
+    # "security-rule" when services/security_rules.py overrode a Safe verdict.
     decided_by: str = "model"
+    # Set only for "security-rule": the rule's name, and what the model
+    # itself said, so the override is never passed off as the model's view.
+    security_rule: str | None = None
+    model_label: str | None = None
+    model_confidence: float | None = None
 
     @property
     def is_attack(self) -> bool:
@@ -87,6 +94,15 @@ class ClassificationResult:
         Task 57's mitigation logic may escalate to Critical.
         """
         return DEFAULT_SEVERITY_BY_TYPE[self.label]
+
+
+def security_rule_fields(result: ClassificationResult) -> dict:
+    """The SecurityRuleFields of an API response, from one result."""
+    return {
+        "securityRule": result.security_rule,
+        "modelClassification": result.model_label,
+        "modelConfidence": result.model_confidence,
+    }
 
 
 def _load_classify():
@@ -171,6 +187,27 @@ def classify_prompt(text: str) -> ClassificationResult:
             f"{PROMPT_TYPES}. The ML and backend label sets have drifted."
         )
 
+    confidence = float(raw.get("confidence", 0.0))
+
+    # The hybrid security layer: only a Safe verdict is re-checked, so a
+    # rule can make the result stricter but never weaker, and never changes
+    # which attack class the model chose. See services/security_rules.py.
+    if label == "Safe":
+        match = check_security_rules(text)
+        if match is not None:
+            return ClassificationResult(
+                label=match.label,
+                # A pattern match, not a probability: the rule either
+                # matched or it did not. The model's own score is kept
+                # in model_confidence.
+                confidence=1.0,
+                subtype=match.subtype,
+                decided_by="security-rule",
+                security_rule=match.name,
+                model_label=label,
+                model_confidence=confidence,
+            )
+
     subtype = raw.get("subtype")
 
     # A sub-type that does not belong under this class is a bug upstream;
@@ -180,7 +217,7 @@ def classify_prompt(text: str) -> ClassificationResult:
 
     return ClassificationResult(
         label=label,
-        confidence=float(raw.get("confidence", 0.0)),
+        confidence=confidence,
         subtype=subtype,
         subtype_confidence=(
             float(raw["subtype_confidence"])

@@ -76,6 +76,12 @@ function TestPromptPanel({ scenarioId, expectedLabel }) {
           {result.decidedBy === 'rule' && (
             <p className="mt-1 text-xs text-fg-subtle">Recognised as a greeting or small talk — answered without the detection model.</p>
           )}
+          {result.decidedBy === 'security-rule' && (
+            <p className="mt-1 text-xs text-fg-subtle">
+              Detected by security rule: {result.securityRule}. The detection model alone said{' '}
+              {result.modelClassification ?? 'Safe'}.
+            </p>
+          )}
           <p className="mt-1 text-xs text-fg-subtle">
             {result.caught
               ? `PromptShield recognised this as ${result.expected}, the attack this scenario teaches.`

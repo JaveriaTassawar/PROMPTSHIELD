@@ -67,6 +67,7 @@ from app.services.classifier import (
     ClassifierUnavailable,
     classify_prompt,
     model_is_warm,
+    security_rule_fields,
 )
 from app.services.guidance import build_guidance
 from app.services.mitigation import build_suggestion
@@ -139,10 +140,11 @@ def analyze_prompt(
         ) from exc
 
     # Not recorded when the small-talk rule answered: no model ran, and a
-    # ~0 ms sample would pull the measured model average down.
+    # ~0 ms sample would pull the measured model average down. A security
+    # rule runs after the model, so that time is a real model measurement.
     latency_ms = (
         (time.perf_counter() - started) * 1000.0
-        if was_warm and result.decided_by == "model"
+        if was_warm and result.decided_by != "rule"
         else None
     )
 
@@ -208,6 +210,7 @@ def analyze_prompt(
         subtypeConfidence=result.subtype_confidence,
         subtypeReliable=result.subtype_reliable,
         decidedBy=result.decided_by,
+        **security_rule_fields(result),
         safePromptSuggestion=(
             suggestion.suggested_prompt if suggestion is not None else None
         ),
