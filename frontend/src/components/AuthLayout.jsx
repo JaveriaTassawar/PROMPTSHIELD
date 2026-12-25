@@ -3,6 +3,7 @@ import Card from './Card.jsx'
 import ClassificationPreview from './ClassificationPreview.jsx'
 import DefenseVisualization from './DefenseVisualization.jsx'
 import Logo from './Logo.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import { BotIcon, ScanIcon, SparklesIcon } from './icons.jsx'
 
 // Placeholder copy based on the project README — replace with the SDS wording.
@@ -31,7 +32,10 @@ function AuthLayout() {
   const location = useLocation()
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
+  <div className="relative grid min-h-screen lg:grid-cols-2">
+    <div className="absolute right-5 top-5 z-30">
+      <ThemeToggle />
+    </div>
       {/* Scanner and Sample Analysis take priority: on shorter screens the feature
           descriptions hide first, then the feature cards. */}
       <aside className="relative hidden flex-col gap-5 overflow-hidden border-r border-border/60 bg-canvas/40 px-10 py-9 lg:flex xl:px-12 short:py-7 shorter:gap-4">
@@ -48,7 +52,9 @@ function AuthLayout() {
         </div>
 
         <div className="flex flex-1 flex-col items-center justify-center gap-5 shorter:gap-4">
-          <DefenseVisualization className="animate-fade-in" />
+         <div className="scanner-contrast rounded-2xl p-3">
+         <DefenseVisualization className="animate-fade-in" />
+         </div>
           <ClassificationPreview className="max-w-xl animate-fade-up" />
         </div>
 
