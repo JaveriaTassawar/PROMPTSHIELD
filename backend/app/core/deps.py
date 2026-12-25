@@ -49,12 +49,18 @@ FIVE DECISIONS:
 
 from __future__ import annotations
 
+import logging
+from datetime import datetime, timedelta, timezone
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.tokens import user_id_from_token
+from app.core.tokens import CLAIM_SESSION, CLAIM_SUBJECT, CLAIM_TOKEN_ID, decode_token
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 
 # auto_error=False so a missing header reaches our handler and produces the
@@ -62,10 +68,40 @@ from app.models.user import User
 # missing header, which is both the wrong code and a different shape of
 # error for what is the same situation.
 _bearer = HTTPBearer(auto_error=False)
+# Public name for endpoints that need the raw token, e.g. logout (Task 102).
+bearer_scheme = _bearer
 
 NOT_AUTHENTICATED_DETAIL = "Not authenticated."
 INACTIVE_ACCOUNT_DETAIL = "This account has been deactivated."
 FORBIDDEN_DETAIL = "You do not have permission to perform this action."
+
+
+# How stale last_seen_at may get before it is written again.
+LAST_SEEN_EVERY = timedelta(minutes=1)
+
+logger = logging.getLogger("promptshield.auth")
+
+
+def _record_last_seen(db: Session, user: User) -> None:
+    """Note that this account is in use, at most once a minute.
+
+    Committed straight away: SQLite allows one writer, and holding this
+    write open while the model runs would block every other request (defect
+    D-09). If the database is busy the update is skipped -- it is never a
+    reason to fail what the user asked for.
+    """
+    now = datetime.now(timezone.utc)
+    seen = user.last_seen_at
+    if seen is not None and seen.tzinfo is None:
+        seen = seen.replace(tzinfo=timezone.utc)
+    if seen is not None and now - seen < LAST_SEEN_EVERY:
+        return
+    try:
+        db.execute(update(User).where(User.user_id == user.user_id).values(last_seen_at=now))
+        db.commit()
+    except OperationalError:
+        db.rollback()
+        logger.warning("Skipped a last-seen update: the database was busy")
 
 
 def _unauthenticated() -> HTTPException:
@@ -82,14 +118,26 @@ def get_current_user(
 ) -> User:
     """Resolve the caller from the Authorization header.
 
-    Raises 401 when the token is missing, malformed, expired or names a
-    user who no longer exists; 403 when the account is deactivated.
+    Raises 401 when the token is missing, malformed, expired, logged out
+    or names a user who no longer exists; 403 when the account is
+    deactivated.
     """
     if credentials is None or not credentials.credentials:
         raise _unauthenticated()
 
-    user_id = user_id_from_token(credentials.credentials)
-    if user_id is None:
+    claims = decode_token(credentials.credentials)
+    if claims is None:
+        raise _unauthenticated()
+    try:
+        user_id = int(claims[CLAIM_SUBJECT])
+    except (ValueError, TypeError, KeyError):
+        raise _unauthenticated() from None
+
+    # Logged out (Task 102). A token with no id predates logout support
+    # and could never be revoked, so it is refused too -- the user signs
+    # in again and gets one that can.
+    token_id = claims.get(CLAIM_TOKEN_ID)
+    if not token_id or db.get(RevokedToken, token_id) is not None:
         raise _unauthenticated()
 
     # Loaded fresh -- see decision 1. The token's `role` claim is not
@@ -105,6 +153,13 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=INACTIVE_ACCOUNT_DETAIL,
         )
+
+    # Signed in before a password reset or a deactivation, or with a token
+    # that belonged to an earlier account with this id.
+    if claims.get(CLAIM_SESSION) != user.session_stamp:
+        raise _unauthenticated()
+
+    _record_last_seen(db, user)
 
     return user
 

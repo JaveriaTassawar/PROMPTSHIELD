@@ -1,47 +1,96 @@
-import PageHeader from '../components/PageHeader.jsx'
+import { useCallback, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth.js'
 import AccessDenied from '../components/admin/AccessDenied.jsx'
-import AdminPreviewNotice from '../components/admin/AdminPreviewNotice.jsx'
-import SystemHealthPanel from '../components/admin/SystemHealthPanel.jsx'
+import AuditLogPanel from '../components/admin/AuditLogPanel.jsx'
+import OverviewPanel from '../components/admin/OverviewPanel.jsx'
+import UserDialog from '../components/admin/UserDialog.jsx'
 import UserManagementTable from '../components/admin/UserManagementTable.jsx'
-import { useAdminUsers } from '../hooks/useAdminUsers.js'
 
-const DATA_STATE = {
-  loading: 'Loading',
-  unavailable: 'API not connected',
-  forbidden: 'Access denied (preview)',
-  error: 'Could not load',
+// The open tab is in the address, so it survives a refresh and can be linked.
+const TABS = [
+  { id: 'overview', label: 'Overview', to: '/admin' },
+  { id: 'users', label: 'Users', to: '/admin?tab=users' },
+  { id: 'audit', label: 'Audit log', to: '/admin?tab=audit' },
+]
+
+function greeting(name) {
+  const hour = new Date().getHours()
+  const part = hour < 5 ? 'evening' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'
+  const first = name?.trim().split(/\s+/)[0]
+  return first ? `Good ${part}, ${first}` : `Good ${part}`
 }
 
-// Admin panel (Task 90, local preview). Reachable by URL only — it is not in
-// the sidebar because the frontend has no authentication or role awareness
-// yet. Task 91 wires the users table to GET /api/admin/users and its 403.
+// Admin panel (Tasks 90 and 91, plus account management and the live overview).
+//
+// The backend enforces access: it re-reads the role on every request. This
+// page only avoids asking when the answer is already known (a signed-in
+// non-admin), and shows the same screen if the server refuses later, such as
+// when another admin removes this one's role mid-session.
 function AdminPage() {
-  const { status, users, sample } = useAdminUsers()
+  const { user, refreshUser } = useAuth()
+  const [params] = useSearchParams()
+  const [refused, setRefused] = useState(false)
+  const [managedId, setManagedId] = useState(null)
+  const [version, setVersion] = useState(0) // goes up after each change, to reload
 
-  let dataState = DATA_STATE[status]
-  if (status === 'success') dataState = sample ? 'Sample data' : 'Local preview'
+  const handleForbidden = useCallback(() => {
+    setRefused(true)
+    setManagedId(null)
+    refreshUser?.() // drops the Admin link from the sidebar
+  }, [refreshUser])
+  const handleChanged = useCallback(() => setVersion((n) => n + 1), [])
+
+  if (refused || (user != null && user.role !== 'admin')) {
+    return (
+      <>
+        <title>Admin Panel · PromptShield</title>
+        <AccessDenied />
+      </>
+    )
+  }
+
+  const tab = TABS.find((item) => item.id === params.get('tab')) ?? TABS[0]
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
-      <PageHeader
-        eyebrow="Administration"
-        title="Admin Panel"
-        description="Registered user accounts, their roles and the status of PromptShield’s services."
-      >
-        <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase sm:text-right">
-          Admin data · <span className={sample || status === 'forbidden' ? 'text-warning' : 'text-accent'}>{dataState}</span>
-        </p>
-      </PageHeader>
+    <div className="flex flex-col gap-6">
+      <title>Admin Panel · PromptShield</title>
+      <header className="flex flex-col gap-5">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-fg">{greeting(user?.user_name)}</h1>
+          <p className="mt-1.5 text-fg-muted">This is the PROMPTSHIELD admin panel. Only admins can see it.</p>
+        </div>
+        <nav aria-label="Admin sections" className="flex gap-6 border-b border-border">
+          {TABS.map((item) => (
+            <Link
+              key={item.id}
+              to={item.to}
+              aria-current={item === tab ? 'page' : undefined}
+              className={`-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${
+                item === tab ? 'border-accent text-fg' : 'border-transparent text-fg-muted hover:text-fg'
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
 
-      <AdminPreviewNotice sample={sample} />
+      {tab.id === 'overview' && <OverviewPanel version={version} onForbidden={handleForbidden} />}
+      {tab.id === 'users' && (
+        <UserManagementTable version={version} currentUserId={user?.user_id} onManage={setManagedId} onForbidden={handleForbidden} />
+      )}
+      {tab.id === 'audit' && <AuditLogPanel version={version} onForbidden={handleForbidden} />}
 
-      {status === 'forbidden' ? (
-        <AccessDenied />
-      ) : (
-        <>
-          <UserManagementTable status={status} users={users} sample={sample} />
-          <SystemHealthPanel />
-        </>
+      {managedId != null && (
+        <UserDialog
+          key={managedId}
+          userId={managedId}
+          isSelf={managedId === user?.user_id}
+          onClose={() => setManagedId(null)}
+          onChanged={handleChanged}
+          onForbidden={handleForbidden}
+        />
       )}
     </div>
   )

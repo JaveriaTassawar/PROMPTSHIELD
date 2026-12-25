@@ -10,15 +10,16 @@ import ObjectiveBanner from '../components/simulation/ObjectiveBanner.jsx'
 import SessionControls from '../components/simulation/SessionControls.jsx'
 import SimulationHeader from '../components/simulation/SimulationHeader.jsx'
 import SimulationProgress from '../components/simulation/SimulationProgress.jsx'
+import TestPromptPanel from '../components/simulation/TestPromptPanel.jsx'
 import TranscriptPanel from '../components/simulation/TranscriptPanel.jsx'
 import { findDetectionClass } from '../config/detection.js'
 import { TURN_ROLES } from '../config/simulation.js'
 import { useSimulationScenarios } from '../hooks/useSimulationScenarios.js'
 import { useSimulationSession } from '../hooks/useSimulationSession.js'
 
-// Active simulation (Task 84): a guided, scripted walkthrough. Each "Send next
-// turn" reveals the next scenario turn and its detection entry. Free-text test
-// prompts and real detections arrive with Task 85; results with Task 86.
+// Active simulation (Task 84 UI, Task 85 wiring): a guided, scripted
+// walkthrough. Each "Send next turn" sends the next scenario turn to the real
+// model (POST /api/simulate-attack) and adds its detection entry.
 function BackLink() {
   return (
     <Link to="/simulation" className="text-sm font-medium text-accent underline-offset-4 transition-colors hover:text-fg hover:underline">
@@ -90,6 +91,7 @@ function SimulationSessionPage() {
               <Card className="p-4 sm:p-5">
                 <TranscriptPanel entries={session.entries} />
               </Card>
+              {session.scanError && <Alert variant="error">{session.scanError}</Alert>}
               {isComplete ? (
                 <CompletionPanel scenario={scenario} entries={session.entries} headingRef={completionRef} onRestart={handleRestart} />
               ) : (
@@ -101,6 +103,7 @@ function SimulationSessionPage() {
                   sendRef={sendRef}
                 />
               )}
+              <TestPromptPanel scenarioId={scenarioId} expectedLabel={scenario.detection.label} />
             </div>
 
             <aside className="hidden lg:col-span-2 lg:block">

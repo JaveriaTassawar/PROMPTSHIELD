@@ -309,6 +309,32 @@ def test_every_day_in_the_window_appears(
     assert sum(p["safe"] for p in body["attackFrequency"]) == 1
 
 
+def test_todays_analysis_lands_on_todays_bar(
+    client: TestClient, token: str, monkeypatch
+) -> None:
+    """analysed_at is stored in UTC; the chart's days are local. Before
+    the fix, an analysis made between local midnight and the UTC rollover
+    landed on yesterday's bar -- so this test failed at those hours."""
+    stub(monkeypatch, "Direct Jailbreak")
+    analyse(client, token, "now")
+
+    body = client.get("/api/dashboard", headers=auth(token)).json()
+
+    assert body["attackFrequency"][-1]["directJailbreak"] == 1
+
+
+def test_stored_timestamps_are_read_as_utc() -> None:
+    """SQLite hands back CURRENT_TIMESTAMP as a naive datetime that is UTC.
+    Independent of the machine's timezone."""
+    from datetime import datetime, timezone
+
+    from app.routers.dashboard import _utc_to_local_date
+
+    utc = datetime(2026, 12, 6, 19, 42, tzinfo=timezone.utc)
+
+    assert _utc_to_local_date(utc.replace(tzinfo=None)) == utc.astimezone().date()
+
+
 def test_window_is_bounded(client: TestClient, token: str) -> None:
     assert client.get("/api/dashboard?days=0", headers=auth(token)).status_code == 400
     assert client.get("/api/dashboard?days=91", headers=auth(token)).status_code == 400
@@ -317,22 +343,27 @@ def test_window_is_bounded(client: TestClient, token: str) -> None:
 # --- the frontend contract -------------------------------------------------
 
 
-def test_response_covers_the_frontend_mock_fields() -> None:
-    """frontend/src/mocks/dashboard.js is what the page renders today."""
+def test_response_covers_every_field_the_frontend_reads() -> None:
+    """frontend/src/hooks/useDashboardStats.js is the only place the page
+    reads this response (Task 89). Every `raw.<field>` it touches must
+    exist here, or the page silently shows a blank tile."""
     import re
     from pathlib import Path
 
-    mock = Path(__file__).resolve().parents[2] / "frontend" / "src" / "mocks" / "dashboard.js"
-    if not mock.is_file():
-        pytest.skip("frontend mock not present in this checkout")
+    hook = (
+        Path(__file__).resolve().parents[2]
+        / "frontend" / "src" / "hooks" / "useDashboardStats.js"
+    )
+    if not hook.is_file():
+        pytest.skip("frontend not present in this checkout")
 
-    declared = set(re.findall(r"^  ([a-zA-Z]+):", mock.read_text(encoding="utf-8"), re.M))
-    # `sample` is the mock's own marker that the data is fake.
-    declared.discard("sample")
+    read = set(re.findall(r"\braw\.([a-zA-Z]+)", hook.read_text(encoding="utf-8")))
+    # `sample` marks clearly-labelled demo data; the API never sends it.
+    read.discard("sample")
 
-    provided = set(DashboardResponse.model_fields)
-    missing = declared - provided
-    assert not missing, f"the page renders {sorted(missing)} which the API omits"
+    assert read, "found no raw.<field> reads -- has the hook been restructured?"
+    missing = read - set(DashboardResponse.model_fields)
+    assert not missing, f"the page reads {sorted(missing)} which the API omits"
 
 
 def test_endpoint_is_documented(client: TestClient) -> None:

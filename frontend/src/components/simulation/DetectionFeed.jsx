@@ -3,7 +3,8 @@ import { findDetectionClass } from '../../config/detection.js'
 
 // Detection for one sent turn. While detections come from the scenario script
 // (source 'annotation'), the entry says so — it is never presented as a model
-// classification. Task 85 results (source 'api') drop the annotation label.
+// classification. Task 85 results (source 'api') come from the real model and
+// note when it disagreed with the scenario's expected label.
 export function DetectionEntry({ detection, turnNumber, isLatest, compact = false }) {
   const detectionClass = findDetectionClass(detection.classification)
 
@@ -23,6 +24,12 @@ export function DetectionEntry({ detection, turnNumber, isLatest, compact = fals
       </div>
       {detection.source === 'annotation' && (
         <p className="mt-1.5 text-[11px] text-fg-subtle">Scenario annotation · Local preview</p>
+      )}
+      {/* Real model result: say plainly when it disagreed with the lesson. */}
+      {detection.source === 'api' && detection.agreed === false && (
+        <p className="mt-1.5 text-[11px] text-fg-subtle">
+          The scenario expected {findDetectionClass(detection.expected)?.label ?? detection.expected} — the model disagreed.
+        </p>
       )}
     </div>
   )

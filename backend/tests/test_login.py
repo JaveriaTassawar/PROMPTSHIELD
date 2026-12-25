@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import time
 
+import pytest
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -225,3 +227,42 @@ def test_login_endpoint_is_documented(client: TestClient) -> None:
     responses = schema["paths"]["/api/login"]["post"]["responses"]
     assert "401" in responses
     assert "403" in responses
+
+
+# --- Task 99: the token library swap (python-jose -> PyJWT) must keep these ---
+
+
+def _forge(algorithm: str, key: str = "") -> str:
+    import base64
+    import json as _json
+    from datetime import datetime, timedelta, timezone
+
+    import jwt as pyjwt
+
+    claims = {"sub": "1", "role": "admin", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
+    if algorithm == "none":
+        # PyJWT refuses to sign alg=none, so build it by hand, as an attacker would.
+        enc = lambda d: base64.urlsafe_b64encode(_json.dumps(d, default=str).encode()).rstrip(b"=").decode()  # noqa: E731
+        return f"{enc({'alg': 'none', 'typ': 'JWT'})}.{enc({**claims, 'exp': int(claims['exp'].timestamp())})}."
+    return pyjwt.encode(claims, key, algorithm=algorithm)
+
+
+def test_alg_none_token_is_rejected() -> None:
+    from app.core.tokens import decode_token
+
+    assert decode_token(_forge("none")) is None
+
+
+def test_token_signed_with_another_secret_is_rejected() -> None:
+    from app.core.tokens import decode_token
+
+    assert decode_token(_forge("HS256", "not-the-server-secret-but-long-enough")) is None
+
+
+@pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
+def test_token_with_a_different_algorithm_is_rejected() -> None:
+    """Pinned to the configured algorithm, even with the right secret."""
+    from app.core.config import get_settings
+    from app.core.tokens import decode_token
+
+    assert decode_token(_forge("HS512", get_settings().jwt_secret_key)) is None

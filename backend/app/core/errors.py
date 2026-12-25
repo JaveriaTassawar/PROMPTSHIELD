@@ -69,10 +69,19 @@ ALLOWED_STATUS_CODES = SDS_STATUS_CODES | DOCUMENTED_ADDITIONS
 async def _validation_error_as_400(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """Same body FastAPI sends for a 422, with the SDS's 400."""
+    """Same body FastAPI sends for a 422, with the SDS's 400.
+
+    Minus `input`, which repeats what was submitted. On the sign-up and
+    password forms that is the password, and it has no place in a response
+    body that may end up in a log or a screenshot.
+    """
+    errors = [
+        {key: value for key, value in error.items() if key != "input"}
+        for error in exc.errors()
+    ]
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
-        content={"detail": jsonable_encoder(exc.errors())},
+        content={"detail": jsonable_encoder(errors)},
     )
 
 

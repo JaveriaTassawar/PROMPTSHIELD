@@ -99,7 +99,9 @@ function RegisterPage() {
       // credentials just used. Saves the user typing them twice.
       await login({ email: values.email, password: values.password })
       setStatus('success')
-      navigate('/dashboard', { replace: true })
+      // TC-01 expects a confirmation the user can actually see, so the
+      // dashboard shows it -- this page is gone a moment later.
+      navigate('/dashboard', { replace: true, state: { accountCreated: true } })
     } catch (error) {
       // 409 means the email is taken; 400 carries a field message such
       // as a too-short password. errorMessage() unwraps both -- the
@@ -123,14 +125,6 @@ function RegisterPage() {
         {status === 'error' && (
           <Alert variant="error" className="mb-4">
             {errorText || 'Email already exists.'}
-          </Alert>
-        )}
-        {status === 'success' && (
-          <Alert variant="success" className="mb-4">
-            Mock account created — nothing was saved. Real registration is wired in Task 71.{' '}
-            <Link to="/login" className="font-medium text-fg underline underline-offset-4">
-              Go to Sign in
-            </Link>
           </Alert>
         )}
 

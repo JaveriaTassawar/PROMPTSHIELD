@@ -9,7 +9,7 @@ FOUR DECISIONS:
 1. THE SUBJECT IS A STRING, EVEN THOUGH user_id IS AN INT.
 
    RFC 7519 requires `sub` to be a string. Several libraries reject a
-   numeric one, and python-jose will happily sign it but a different
+   numeric one, and some libraries will happily sign it but a different
    client library may refuse to read it. Converted on the way in and back
    on the way out, so callers still deal in ints.
 
@@ -39,10 +39,12 @@ FOUR DECISIONS:
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 
 from app.core.config import get_settings
 
@@ -51,14 +53,22 @@ CLAIM_SUBJECT = "sub"
 CLAIM_ROLE = "role"
 CLAIM_EXPIRY = "exp"
 CLAIM_ISSUED_AT = "iat"
+# A unique id per token, so logout can revoke exactly this one (Task 102).
+CLAIM_TOKEN_ID = "jti"
+# The user's session_stamp at sign-in. See app/models/user.py.
+CLAIM_SESSION = "sst"
 
 
 def create_access_token(
     user_id: int,
     role: str,
     expires_minutes: int | None = None,
+    session_stamp: str = "",
 ) -> str:
-    """Sign a token carrying the user's id and role."""
+    """Sign a token carrying the user's id and role.
+
+    Without the user's current `session_stamp` the token is refused.
+    """
     settings = get_settings()
     minutes = (
         expires_minutes
@@ -73,6 +83,8 @@ def create_access_token(
         CLAIM_ROLE: role,
         CLAIM_ISSUED_AT: now,
         CLAIM_EXPIRY: now + timedelta(minutes=minutes),
+        CLAIM_TOKEN_ID: uuid.uuid4().hex,
+        CLAIM_SESSION: session_stamp,
     }
 
     return jwt.encode(
@@ -101,7 +113,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
             # is rejected rather than trusted.
             algorithms=[settings.jwt_algorithm],
         )
-    except JWTError:
+    except PyJWTError:
         return None
 
     # A token with no subject is structurally valid but useless, and

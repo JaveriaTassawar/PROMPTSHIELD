@@ -39,10 +39,18 @@
 //    If a render triggered by the state change throws, the token is
 //    already gone. The other order can leave a cleared UI with a live
 //    token still on disk.
+//
+// 5. LOGOUT TELLS THE SERVER FIRST (Task 107).
+//
+//    POST /api/logout revokes the token (backend Task 102), so a copy
+//    stops working too. It has to be sent before the token is cleared --
+//    it is what the request authenticates with. If it fails (offline,
+//    already expired) the local session is cleared anyway: the user
+//    asked to sign out, and the token expires on its own.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { fetchProfile, login as loginRequest } from '../api/auth.js'
+import { fetchProfile, login as loginRequest, logout as logoutRequest } from '../api/auth.js'
 import { AuthContext } from './context.js'
 import { setAccessToken, setUnauthorizedHandler } from '../api/client.js'
 
@@ -81,7 +89,14 @@ export function AuthProvider({ children }) {
   // Avoids a setState on an unmounted provider if the profile request
   // resolves after a fast navigation away.
   const mounted = useRef(true)
-  useEffect(() => () => { mounted.current = false }, [])
+  //
+  // Set to true on every mount, not only in useRef: in development,
+  // StrictMode unmounts and remounts once, and a flag left at false would
+  // leave every page refresh stuck on "Checking your session".
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   const clearSession = useCallback(() => {
     writeStoredToken(null)   // storage first — see decision 4
@@ -133,9 +148,26 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await logoutRequest()
+    } catch {
+      // See decision 5 -- sign out locally regardless.
+    }
     clearSession()
   }, [clearSession])
+
+  // Re-reads the account after the server refuses something the UI offered,
+  // such as an admin whose role was just removed. If it fails, the current
+  // copy stays: a 401 has already ended the session through the interceptor.
+  const refreshUser = useCallback(async () => {
+    try {
+      const profile = await fetchProfile()
+      if (mounted.current) setUser(profile)
+    } catch {
+      // Nothing to update.
+    }
+  }, [])
 
   const value = useMemo(
     () => ({
@@ -145,8 +177,9 @@ export function AuthProvider({ children }) {
       isChecking: status === 'checking',
       login,
       logout,
+      refreshUser,
     }),
-    [user, status, login, logout],
+    [user, status, login, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

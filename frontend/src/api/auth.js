@@ -35,6 +35,12 @@ export async function login({ email, password }) {
   return data
 }
 
+// POST /api/logout → revokes the current token on the server (backend
+// Task 102), so a copy of it stops working. Frontend Task 107.
+export async function logout() {
+  await api.post('/api/logout', null, { timeout: 5000 })
+}
+
 // GET /api/profile → the authenticated user.
 //
 // Used by Task 73 to verify a token from localStorage is still good. A
@@ -42,5 +48,13 @@ export async function login({ email, password }) {
 // account may have been deactivated since.
 export async function fetchProfile() {
   const { data } = await api.get('/api/profile')
+  return data
+}
+
+// POST /api/reset-password -> sets a new password using the one-time token
+// from a link an admin issued. Needs no session. 400 if the link has expired,
+// was already used, or the password breaks the sign-up rules.
+export async function resetPassword({ token, password }) {
+  const { data } = await api.post('/api/reset-password', { token, password })
   return data
 }

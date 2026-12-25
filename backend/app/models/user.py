@@ -44,6 +44,7 @@ FOUR DECISIONS THAT MATTER, THREE OF THEM SECURITY:
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime
 
 from typing import TYPE_CHECKING
@@ -79,6 +80,11 @@ SELF_ASSIGNABLE_ROLES = tuple(r for r in USER_ROLES if r != "admin")
 
 # bcrypt always emits 60 characters.
 BCRYPT_HASH_LENGTH = 60
+
+
+def new_session_stamp() -> str:
+    """A fresh value for User.session_stamp."""
+    return secrets.token_hex(16)
 
 
 def normalise_email(email: str) -> str:
@@ -119,10 +125,25 @@ class User(Base):
         nullable=False, default=True, server_default="1"
     )
 
+    # Copied into every token at sign-in and compared on each request, so
+    # replacing it signs the user out everywhere (password reset,
+    # deactivation). It is random rather than a counter because SQLite can
+    # give a deleted user's id to the next person who registers: without
+    # this, the deleted user's token would open the new account.
+    session_stamp: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=new_session_stamp, server_default="unset"
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),  # see decision 4
+    )
+
+    # When this account last made a signed-in request, to within a minute.
+    # Written by get_current_user; null until the first one.
+    last_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
     )
 
     # No cascade: deleting a user anonymises their prompts (SET NULL on the

@@ -230,7 +230,10 @@ def test_a_forged_admin_claim_does_not_grant_access(
     the role comes from the database."""
     created, _ = register_and_login(role_app, role="student")
     # Signed by us, so the signature is valid; the claim is simply wrong.
-    lying_token = create_access_token(created["user_id"], "admin")
+    user = db_session.get(User, created["user_id"])
+    lying_token = create_access_token(
+        user.user_id, "admin", session_stamp=user.session_stamp
+    )
 
     response = role_app.get("/test/admin-only", headers=auth(lying_token))
 

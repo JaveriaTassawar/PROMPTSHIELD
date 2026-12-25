@@ -38,7 +38,7 @@ FOUR DECISIONS:
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -51,6 +51,7 @@ from app.models.prompt import Prompt
 from app.models.simulation import SimulationSession
 from app.models.subtype import SUBTYPE_NAMES, AttackSubtype
 from app.models.user import User
+from app.services.stats import counts_by_severity
 from app.schemas.dashboard import (
     ActivityPoint,
     DashboardResponse,
@@ -124,7 +125,13 @@ def dashboard(
     # --- activity over time ----------------------------------------------
     # Every day in the window appears, including empty ones: a chart that
     # silently drops quiet days compresses the x-axis and misleads.
-    today = date.today()
+    # analysed_at is written by SQLite's CURRENT_TIMESTAMP, which is UTC,
+    # but "today" means the user's calendar day. Comparing a UTC date with
+    # a local one put every analysis made between local midnight and the
+    # UTC rollover on the wrong day (found by frontend Task 89: at 00:42
+    # UTC+5, four analyses made "today" showed as zero). So each timestamp
+    # is converted to a local date before it is bucketed.
+    today = _local_today()
     window_start = today - timedelta(days=days - 1)
     buckets: dict[date, dict[str, int]] = {
         window_start + timedelta(days=offset): {
@@ -135,25 +142,19 @@ def dashboard(
         for offset in range(days)
     }
 
-    for day_text, label, count in db.execute(
-        select(
-            func.date(AnalysisResult.analysed_at),
-            AnalysisResult.prompt_type,
-            func.count(),
-        )
+    # One day of slack on the UTC side, then filtered exactly in Python.
+    utc_floor = datetime.combine(window_start - timedelta(days=1), datetime.min.time())
+    for analysed_at, label in db.execute(
+        select(AnalysisResult.analysed_at, AnalysisResult.prompt_type)
         .join(Prompt)
         .where(
             Prompt.user_id == user.user_id,
-            func.date(AnalysisResult.analysed_at) >= window_start.isoformat(),
+            AnalysisResult.analysed_at >= utc_floor,
         )
-        .group_by(func.date(AnalysisResult.analysed_at), AnalysisResult.prompt_type)
     ):
-        try:
-            day = date.fromisoformat(str(day_text))
-        except ValueError:
-            continue
-        if day in buckets:
-            buckets[day][label] = count
+        day = _utc_to_local_date(analysed_at)
+        if day in buckets and label in buckets[day]:
+            buckets[day][label] += 1
 
     activity = [
         ActivityPoint(
@@ -232,6 +233,7 @@ def dashboard(
         totalPrompts=total_prompts,
         countsByClass=counts_by_class,
         countsBySubtype=counts_by_subtype,
+        countsBySeverity=counts_by_severity(db, user.user_id),
         attackFrequency=activity,
         recentActivity=recent,
         avgResponseTimeMs=(
@@ -240,3 +242,19 @@ def dashboard(
         simulationsStarted=sims_started,
         simulationsCompleted=sims_completed,
     )
+
+
+def _local_today() -> date:
+    """The server's local calendar day -- the user's day in a local demo."""
+    return datetime.now().astimezone().date()
+
+
+def _utc_to_local_date(value: datetime) -> date:
+    """A stored timestamp as a local calendar date.
+
+    SQLite returns CURRENT_TIMESTAMP values as naive datetimes that are in
+    fact UTC, so a naive value is marked UTC before converting.
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone().date()

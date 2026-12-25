@@ -34,22 +34,31 @@ THREE DECISIONS:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import bearer_scheme, get_current_user
 from app.core.security import hash_password, verify_password
-from app.core.tokens import create_access_token
+from app.core.tokens import CLAIM_EXPIRY, CLAIM_TOKEN_ID, create_access_token, decode_token
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 from app.schemas.auth import (
+    LogoutResponse,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     TokenResponse,
     UserResponse,
 )
+from app.services import admin_users
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -58,11 +67,13 @@ router = APIRouter(prefix="/api", tags=["auth"])
 # irrelevant, only the work of checking it matters.
 _TIMING_DUMMY_HASH = hash_password("timing-equalisation-placeholder")
 
-DUPLICATE_EMAIL_DETAIL = "An account with that email already exists."
+# Worded exactly as SDS test case TC-02 expects.
+DUPLICATE_EMAIL_DETAIL = "Email already exists."
 
 # One message for every login failure -- see the login docstring.
 INVALID_CREDENTIALS_DETAIL = "Incorrect email or password."
 INACTIVE_ACCOUNT_DETAIL = "This account has been deactivated."
+INVALID_RESET_DETAIL = "This reset link is invalid or has expired. Ask an admin for a new one."
 
 
 @router.post(
@@ -173,7 +184,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         )
 
     return TokenResponse(
-        access_token=create_access_token(user.user_id, user.role),
+        access_token=create_access_token(
+            user.user_id, user.role, session_stamp=user.session_stamp
+        ),
         expires_in_minutes=settings.jwt_expire_minutes,
         user=UserResponse.model_validate(user),
     )
@@ -200,3 +213,61 @@ def profile(user: User = Depends(get_current_user)) -> User:
     require_roles("admin").
     """
     return user
+
+
+@router.post(
+    "/logout",
+    response_model=LogoutResponse,
+    responses={401: {"description": "Missing, invalid or already logged-out token"}},
+)
+def logout(
+    user: User = Depends(get_current_user),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> LogoutResponse:
+    """Revoke the token this request was made with.
+
+    Task 102. Without this, logging out only made the browser forget the
+    token -- a copy kept working until it expired. get_current_user has
+    already verified the token (and refused one logged out before), so
+    its claims are known to be good here.
+
+    Only this token is revoked, so other devices stay signed in. Expired
+    revocations are pruned on the way, since an expired token is refused
+    anyway.
+    """
+    claims = decode_token(credentials.credentials)
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    expires_at = datetime.fromtimestamp(claims[CLAIM_EXPIRY], tz=timezone.utc).replace(tzinfo=None)
+
+    db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now_utc))
+    db.add(
+        RevokedToken(
+            jti=claims[CLAIM_TOKEN_ID],
+            user_id=user.user_id,
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+    return LogoutResponse()
+
+
+@router.post(
+    "/reset-password",
+    response_model=ResetPasswordResponse,
+    responses={400: {"description": INVALID_RESET_DETAIL}},
+)
+def reset_password(
+    payload: ResetPasswordRequest, db: Session = Depends(get_db)
+) -> ResetPasswordResponse:
+    """Set a new password using a one-time link an admin issued.
+
+    Needs no sign-in: the token is the proof. The user chooses the password
+    here, so the admin never sees it. Every existing session ends.
+    """
+    if not admin_users.complete_reset(db, payload.token, payload.password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_RESET_DETAIL
+        )
+    db.commit()
+    return ResetPasswordResponse()

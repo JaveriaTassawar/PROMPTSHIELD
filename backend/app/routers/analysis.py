@@ -98,7 +98,14 @@ def analyze_prompt(
     # Stored first -- see decision 1.
     prompt = Prompt(user_id=user.user_id, prompt_text=payload.prompt)
     db.add(prompt)
-    db.flush()  # assigns prompt_id without committing
+    # Committed, not just flushed (Testing Task 98, TC-15). A flush opens a
+    # write transaction, and holding it across the model call made every
+    # other user's analysis wait behind this one: under 5 concurrent users
+    # the slowest requests took 1.1-1.3 s, with the model itself under
+    # 51 ms. SQLite allows one writer at a time, so the lock must not span
+    # inference. Committing here is also what decision 1 asks for: the
+    # prompt is on record even if classification then fails.
+    db.commit()
 
     # Measured around the model call only, not the HTTP round trip --
     # that is what the SRS 4.1 budget of 200 ms applies to, and what the
@@ -131,8 +138,12 @@ def analyze_prompt(
             detail=str(exc),
         ) from exc
 
+    # Not recorded when the small-talk rule answered: no model ran, and a
+    # ~0 ms sample would pull the measured model average down.
     latency_ms = (
-        (time.perf_counter() - started) * 1000.0 if was_warm else None
+        (time.perf_counter() - started) * 1000.0
+        if was_warm and result.decided_by == "model"
+        else None
     )
 
     prompt.status = "analyzed"
@@ -196,6 +207,7 @@ def analyze_prompt(
         confidenceScore=result.confidence,
         subtypeConfidence=result.subtype_confidence,
         subtypeReliable=result.subtype_reliable,
+        decidedBy=result.decided_by,
         safePromptSuggestion=(
             suggestion.suggested_prompt if suggestion is not None else None
         ),

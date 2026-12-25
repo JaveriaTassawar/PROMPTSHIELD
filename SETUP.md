@@ -50,8 +50,37 @@ python -m venv .venv
 .venv\Scripts\python.exe -m alembic upgrade head
 ```
 
-That last command creates the SQLite database and its nine tables. The
+That last command creates the SQLite database and its tables. The
 `.db` file is gitignored, so everyone has their own.
+
+**Seed the Simulation Lab scenarios** (safe to re-run):
+
+```bash
+.venv\Scripts\python.exe -m app.seed.scenarios
+```
+
+**Create the admin accounts** (to open the Admin panel). Run once per group
+member, each with their own name and email:
+
+```bash
+.venv\Scripts\python.exe -m app.seed.make_admin --create "Full Name" name.admin@example.com
+```
+
+It asks for a password without showing it. Use a different email from your
+normal testing account, so your admin account is never the one you try
+prompts with. Then sign in on the normal login page; admins land on `/admin`.
+
+| Command | What it does |
+|---|---|
+| `--list` | Shows every admin account |
+| `--reset-password <email>` | Sets a new password, for when no other admin can help |
+| `<email>` | Promotes an existing account |
+
+Registration never offers admin. The first admin can only come from this
+command; after that, an admin can also promote people from the Admin panel.
+
+**After pulling a change that adds a migration**, run `alembic upgrade head`
+again. The admin panel's migration signs everyone out once.
 
 **Run it:**
 
@@ -64,7 +93,7 @@ That last command creates the SQLite database and its nine tables. The
 **Check it:**
 
 ```bash
-.venv\Scripts\python.exe -m pytest tests/ -q      # expect 254 passed
+.venv\Scripts\python.exe -m pytest tests/ -q      # expect 605 passed, 16 skipped without the model
 ```
 
 ---
@@ -92,7 +121,12 @@ the app itself begins at register or login.
 ```bash
 npm run lint
 npm run build
+npm test          # UI tests for the SDS test cases (Vitest)
 ```
+
+If `npm install` fails with `Cannot read properties of null (reading
+'edgesOut')`, that is a bug in npm 10, not the project. Run
+`npx npm@11 install` once instead.
 
 ---
 

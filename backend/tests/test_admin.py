@@ -123,7 +123,7 @@ def test_a_forged_admin_claim_is_refused(
 
     client.post("/api/register", json=dict(ACCOUNT, email="liar@ucp.edu.pk"))
     user = db_session.query(User).filter_by(email="liar@ucp.edu.pk").one()
-    lying = create_access_token(user.user_id, "admin")
+    lying = create_access_token(user.user_id, "admin", session_stamp=user.session_stamp)
 
     assert client.get("/api/admin/users", headers=auth(lying)).status_code == 403
 
@@ -163,8 +163,8 @@ def test_response_reuses_the_user_model() -> None:
     from app.schemas.admin import AdminUserListResponse
     from app.schemas.auth import UserResponse
 
-    annotation = AdminUserListResponse.model_fields["users"].annotation
-    assert UserResponse in getattr(annotation, "__args__", (annotation,))
+    (row,) = AdminUserListResponse.model_fields["users"].annotation.__args__
+    assert issubclass(row, UserResponse)
 
 
 def test_other_users_are_visible_to_an_admin(
@@ -268,3 +268,35 @@ def test_endpoint_is_documented(client: TestClient) -> None:
 
     assert "/api/admin/users" in paths
     assert "403" in paths["/api/admin/users"]["get"]["responses"]
+
+
+# --- python -m app.seed.make_admin -----------------------------------------
+
+
+def test_make_admin_promotes_an_existing_account(
+    client: TestClient, db_session: Session
+) -> None:
+    """Registration refuses admin, so without this a fresh database has no
+    way into the admin panel at all."""
+    from app.seed.make_admin import make_admin
+
+    token = register_and_login(client)
+    assert client.get("/api/admin/users", headers=auth(token)).status_code == 403
+
+    assert make_admin(db_session, "  JAWARIA@ucp.edu.pk ") is not None
+
+    # Same token: the role is re-read from the database on each request.
+    assert client.get("/api/admin/users", headers=auth(token)).status_code == 200
+
+
+def test_make_admin_does_not_create_accounts(db_session: Session) -> None:
+    from app.seed.make_admin import make_admin
+
+    assert make_admin(db_session, "nobody@ucp.edu.pk") is None
+    assert db_session.query(User).count() == 0
+
+
+def test_make_admin_usage_error() -> None:
+    from app.seed.make_admin import main
+
+    assert main([]) == 2

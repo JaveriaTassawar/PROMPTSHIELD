@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { findClassForSubtype } from '../config/detection.js'
 import { TRAINING_DIFFICULTY } from '../config/simulation.js'
-import { mockFetchScenarios } from '../mocks/simulation.js'
+import { fetchScenarios } from '../api/simulation.js'
 
-// Scenario catalog for the Simulation Lab. Today it reads the local mock
-// catalog; when Backend Task 62 (and its endpoint) exists, only the fetch call
-// and toScenario() change — components receive the same normalised scenarios.
+// Scenario catalog for the Simulation Lab, from GET /api/scenarios (Task 85;
+// backend Tasks 62-63). Components receive normalised scenarios, so they do
+// not depend on the API's field names.
 //   status: 'loading' | 'success' | 'error'
 
 // Normalises one catalog entry, linking it to the shared taxonomy. Entries with
@@ -16,7 +16,8 @@ function toScenario(raw) {
   if (!detection || !difficulty) return null
 
   return {
-    id: raw.id,
+    // The backend's slug is the scenario id used in URLs (/simulation/:id).
+    id: raw.slug,
     code: raw.code,
     title: raw.title,
     summary: raw.summary,
@@ -33,7 +34,7 @@ export function useSimulationScenarios() {
 
   useEffect(() => {
     let active = true
-    mockFetchScenarios()
+    fetchScenarios()
       .then((catalog) => {
         if (active) setState({ status: 'success', scenarios: catalog.map(toScenario).filter(Boolean) })
       })

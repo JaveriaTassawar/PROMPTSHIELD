@@ -1,14 +1,18 @@
 import { NavLink } from 'react-router-dom'
-import { NAV_ITEMS } from '../config/navigation.js'
+import { useAuth } from '../auth/useAuth.js'
+import { ADMIN_NAV_ITEM, NAV_ITEMS } from '../config/navigation.js'
 
 // Main navigation list, shared by the desktop sidebar and the mobile drawer.
 // NavLink marks the current route with aria-current="page".
 function SidebarNav({ onNavigate }) {
+  const { user } = useAuth()
+  const items = user?.role === 'admin' ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
+
   return (
     <nav aria-label="Main">
       <p className="px-3 font-mono text-[10px] tracking-widest text-fg-subtle uppercase">Workspace</p>
       <ul className="mt-2 flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}

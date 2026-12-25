@@ -1,19 +1,30 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import Alert from '../components/Alert.jsx'
 import Badge from '../components/Badge.jsx'
 import Card from '../components/Card.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { ArrowRightIcon, ShieldIcon } from '../components/icons.jsx'
 import { DETECTION_CLASSES } from '../config/detection.js'
 import { findNavItem } from '../config/navigation.js'
+import { useAuth } from '../auth/useAuth.js'
 
-// Shell-level overview (Task 74). Everything here is static: no statistics or
-// activity are shown until the dashboard API is wired in Task 89.
+// Shell-level overview (Task 74): quick links and the detection classes. It is
+// static on purpose -- the user's own statistics live on Analytics (Task 89).
 
 const QUICK_LINKS = ['/analyzer', '/simulation', '/learning'].map(findNavItem)
 
 function DashboardPage() {
+  const { state } = useLocation()
+  const { user } = useAuth()
+
   return (
     <div className="flex flex-col gap-8">
+      {/* TC-01: confirmation after registering (RegisterPage passes this). */}
+      {state?.accountCreated && (
+        <Alert variant="success">
+          Your account has been created successfully{user?.user_name ? ` — welcome to PromptShield, ${user.user_name}` : ''}.
+        </Alert>
+      )}
       <PageHeader
         eyebrow="Overview"
         title="Security Overview"

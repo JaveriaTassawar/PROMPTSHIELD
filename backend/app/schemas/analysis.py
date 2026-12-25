@@ -31,6 +31,28 @@ class AnalyzeRequest(BaseModel):
     )
 
 
+class ClassifyResponse(BaseModel):
+    """Body returned by POST /api/classify (Task 103): the classification
+    alone, with the same field names as AnalyzeResponse."""
+
+    classification: str
+    confidenceScore: float
+    subtype: str | None = None
+    subtypeConfidence: float | None = None
+    subtypeReliable: bool = True
+    decidedBy: str = "model"
+
+
+class SeverityResponse(BaseModel):
+    """Body returned by POST /api/severity (Task 103). SDS 6.2: "Severity
+    Level and Confidence Score". The classification is included because a
+    severity means little without knowing what it is the severity of."""
+
+    severity: str
+    confidenceScore: float
+    classification: str
+
+
 class AnalyzeResponse(BaseModel):
     """SDS §6.5 response shape.
 
@@ -55,6 +77,10 @@ class AnalyzeResponse(BaseModel):
     # never predicted, so a returned "Policy Evasion" may be wrong in
     # that direction. See ml/MODEL_CARD.md 19.7.
     subtypeReliable: bool = True
+
+    # "model", or "rule" when the message was plain small talk ("hi",
+    # "thanks") -- answered without the model, which has never seen one.
+    decidedBy: str = "model"
 
     safePromptSuggestion: str | None = None
     avatarFeedback: str | None = None

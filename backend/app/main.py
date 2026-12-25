@@ -23,7 +23,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import install_error_handling
-from app.routers import admin, analysis, auth, dashboard, health, simulation
+from app.routers import (
+    admin,
+    analysis,
+    auth,
+    classify,
+    dashboard,
+    health,
+    learning,
+    report,
+    simulation,
+    tutorials,
+)
 
 API_TITLE = "PromptShield API"
 API_VERSION = "0.1.0"
@@ -56,6 +67,9 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Lets the browser read the report's filename (frontend Task 109).
+        # Cross-origin responses hide every non-basic header unless listed.
+        expose_headers=["Content-Disposition"],
     )
 
     # Routers go INSIDE the factory. A route registered after create_app()
@@ -64,9 +78,13 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(analysis.router)
+    app.include_router(classify.router)
     app.include_router(simulation.router)
     app.include_router(dashboard.router)
     app.include_router(admin.router)
+    app.include_router(learning.router)
+    app.include_router(tutorials.router)
+    app.include_router(report.router)
 
     # Registered inside the factory, not on the module-level `app` below.
     # A decorator applied after create_app() returns would attach only to

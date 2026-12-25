@@ -1,4 +1,8 @@
 import PromptEvidence from './PromptEvidence.jsx'
+import ConfidenceMeter from './ConfidenceMeter.jsx'
+import SafeRewrite from './SafeRewrite.jsx'
+import SubtypeNote from './SubtypeNote.jsx'
+import { toConfidencePercent } from '../../utils/confidence.js'
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, FileTextIcon, InfoIcon, LayersIcon } from '../icons.jsx'
 
 // Indirect Injection detail beneath the shared ResultSummary (Task 79): the
@@ -72,10 +76,13 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
                 </p>
                 <p className="mt-0.5 text-lg font-semibold text-fg">{result.subtype}</p>
                 {vectorDefinition && <p className="mt-1 text-sm text-fg-muted">{vectorDefinition}</p>}
+                <SubtypeNote result={result} />
               </div>
             </div>
           )}
 
+          {/* D-04: attack results now show the model's confidence too. */}
+          <ConfidenceMeter percent={toConfidencePercent(result.confidenceScore)} variant={detection.variant} />
           <div className="animate-fade-up" style={{ animationDelay: '350ms' }}>
             <h3 className="text-sm font-semibold text-fg">{explanation.title}</h3>
             <ul className="mt-2.5 flex flex-col gap-2">
@@ -99,6 +106,11 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
       </div>
 
       <ConceptFlow concept={detection.concept} />
+
+      {/* TC-09: the safe way to ask, as for a direct jailbreak. */}
+      <div className="border-t border-border/70 pt-4">
+        <SafeRewrite suggestion={result.safePromptSuggestion} />
+      </div>
     </div>
   )
 }
