@@ -56,4 +56,4 @@ Markers: ✅ done · 🔵 ready now · 🟡 in progress order · 🔴 needs a te
 
 ✅ **Task 100** — Finalise `README.md` — **done** (2026-12-08). Rewritten for examiners as well as the team: project summary, the **real Task 31 figures** (99.11% accuracy, weighted F1 0.9911, macro F1 0.9756, per-class table, on 42,690 held-out real-world prompts), the 15/15 test result and measured response times, a link to [`ml/MODEL_CARD.md`](../ml/MODEL_CARD.md), quick start for backend, frontend and model (detail stays in `SETUP.md`), how to run every test suite, the real ML pipeline, and known limitations stated openly. Fixed stale content: team roles (the reassignment), the "2M-row" dataset line, the wrong model-card path, and an `evaluate.py` command missing its required arguments. Every command, path and link checked against the code.
 
-🔵 **Task 101** — Tag the release for submission (e.g. `v1.0-fyp-submission`).
+✅ **Task 101** — Tag the release for submission — **done** (2026-12-26): tag `v1.0-fyp-submission` on commit `db93e75`, after a full re-run on `main` (results in `docs/TEST_RESULTS.md`).
