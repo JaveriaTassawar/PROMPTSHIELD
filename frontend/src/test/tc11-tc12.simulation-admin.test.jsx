@@ -14,8 +14,9 @@ vi.mock('../api/simulation.js', () => ({
   scanTurn: vi.fn(),
   testPrompt: vi.fn(),
 }))
-vi.mock('../api/admin.js', () => ({ fetchAdminUsersPage: vi.fn(), fetchAdminAnalytics: vi.fn() }))
-import { fetchAdminAnalytics, fetchAdminUsersPage } from '../api/admin.js'
+vi.mock('../api/admin.js', () => ({ fetchAdminUsersPage: vi.fn(), fetchAdminAnalytics: vi.fn(), fetchAdminOverview: vi.fn() }))
+vi.mock('../api/health.js', () => ({ fetchHealth: vi.fn(async () => ({ status: 'ok' })) }))
+import { fetchAdminAnalytics, fetchAdminOverview, fetchAdminUsersPage } from '../api/admin.js'
 import { fetchScenario, fetchScenarios, scanTurn, testPrompt } from '../api/simulation.js'
 
 const SCENARIO = {
@@ -88,7 +89,11 @@ describe('TC-11: simulation sandbox', () => {
 describe('TC-12: admin dashboard analytics', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    fetchAdminUsersPage.mockResolvedValue({ users: [{ user_id: 1, user_name: 'Admin', email: 'a@x.pk', role: 'admin', is_active: true, created_at: '2026-12-01T00:00:00Z' }], total: 1, hasMore: false })
+    fetchAdminOverview.mockResolvedValue({
+      generatedAt: '2026-12-01T00:00:00Z', series: [], events: [],
+      users: { total: 3, deactivated: 0, newLast24h: 0, activeNow: 1, activeAdmins: 2, byRole: { admin: 2, student: 1 } },
+      last24h: { prompts: 0, previousPrompts: 0, attacks: 0, previousAttacks: 0, critical: 0, notAnalysed: 0 },
+    })
     fetchAdminAnalytics.mockResolvedValue({
       totalUsers: 3, activeUsers: 3, totalPrompts: 5, totalAnalyses: 5, totalAttacks: 3,
       countsByClass: { Safe: 2, 'Direct Jailbreak': 2, 'Indirect Injection': 1 },
@@ -114,11 +119,12 @@ describe('TC-12: admin dashboard analytics', () => {
   })
 
   it('a non-admin sees access denied and no analytics', async () => {
-    fetchAdminUsersPage.mockRejectedValue({ response: { status: 403 } })
-    renderWithAuth({ '/admin': <AdminPage /> }, { path: '/admin' })
+    renderWithAuth({ '/admin': <AdminPage /> }, { path: '/admin', auth: { user: { user_id: 2, role: 'student' } } })
 
     expect(await screen.findByText('Admin access required')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'System analytics' })).not.toBeInTheDocument()
+    expect(fetchAdminOverview).not.toHaveBeenCalled()
+    expect(fetchAdminUsersPage).not.toHaveBeenCalled()
     expect(fetchAdminAnalytics).not.toHaveBeenCalled()
   })
 })

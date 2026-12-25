@@ -55,14 +55,20 @@ CLAIM_EXPIRY = "exp"
 CLAIM_ISSUED_AT = "iat"
 # A unique id per token, so logout can revoke exactly this one (Task 102).
 CLAIM_TOKEN_ID = "jti"
+# The user's session_stamp at sign-in. See app/models/user.py.
+CLAIM_SESSION = "sst"
 
 
 def create_access_token(
     user_id: int,
     role: str,
     expires_minutes: int | None = None,
+    session_stamp: str = "",
 ) -> str:
-    """Sign a token carrying the user's id and role."""
+    """Sign a token carrying the user's id and role.
+
+    Without the user's current `session_stamp` the token is refused.
+    """
     settings = get_settings()
     minutes = (
         expires_minutes
@@ -78,6 +84,7 @@ def create_access_token(
         CLAIM_ISSUED_AT: now,
         CLAIM_EXPIRY: now + timedelta(minutes=minutes),
         CLAIM_TOKEN_ID: uuid.uuid4().hex,
+        CLAIM_SESSION: session_stamp,
     }
 
     return jwt.encode(

@@ -15,6 +15,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import SimulationLabPage from './pages/SimulationLabPage.jsx'
 import SimulationResultsPage from './pages/SimulationResultsPage.jsx'
 import SimulationSessionPage from './pages/SimulationSessionPage.jsx'
@@ -31,6 +32,7 @@ function App() {
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
         </Route>
         {/* Everything below needs a session (Task 73). RequireAuth sits
             OUTSIDE AppLayout so an anonymous visitor never sees the

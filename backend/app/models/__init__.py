@@ -23,8 +23,10 @@ from __future__ import annotations
 
 # Re-exported so `import app.models` registers everything on Base.metadata.
 from app.models.analysis import AnalysisResult  # noqa: F401
+from app.models.audit_log import AuditLog  # noqa: F401
 from app.models.guidance import AvatarGuidance  # noqa: F401
 from app.models.mitigation import MitigationAction  # noqa: F401
+from app.models.password_reset import PasswordResetToken  # noqa: F401
 from app.models.progress import LearningProgress  # noqa: F401
 from app.models.prompt import Prompt  # noqa: F401
 from app.models.revoked_token import RevokedToken  # noqa: F401
@@ -37,9 +39,11 @@ from app.models.user import User  # noqa: F401
 __all__ = [
     "AnalysisResult",
     "AttackSubtype",
+    "AuditLog",
     "AvatarGuidance",
     "LearningProgress",
     "MitigationAction",
+    "PasswordResetToken",
     "Prompt",
     "Scenario",
     "ScenarioTurn",

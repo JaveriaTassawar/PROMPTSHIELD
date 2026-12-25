@@ -53,9 +53,12 @@ from app.schemas.auth import (
     LogoutResponse,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     TokenResponse,
     UserResponse,
 )
+from app.services import admin_users
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -70,6 +73,7 @@ DUPLICATE_EMAIL_DETAIL = "Email already exists."
 # One message for every login failure -- see the login docstring.
 INVALID_CREDENTIALS_DETAIL = "Incorrect email or password."
 INACTIVE_ACCOUNT_DETAIL = "This account has been deactivated."
+INVALID_RESET_DETAIL = "This reset link is invalid or has expired. Ask an admin for a new one."
 
 
 @router.post(
@@ -180,7 +184,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         )
 
     return TokenResponse(
-        access_token=create_access_token(user.user_id, user.role),
+        access_token=create_access_token(
+            user.user_id, user.role, session_stamp=user.session_stamp
+        ),
         expires_in_minutes=settings.jwt_expire_minutes,
         user=UserResponse.model_validate(user),
     )
@@ -244,3 +250,24 @@ def logout(
     )
     db.commit()
     return LogoutResponse()
+
+
+@router.post(
+    "/reset-password",
+    response_model=ResetPasswordResponse,
+    responses={400: {"description": INVALID_RESET_DETAIL}},
+)
+def reset_password(
+    payload: ResetPasswordRequest, db: Session = Depends(get_db)
+) -> ResetPasswordResponse:
+    """Set a new password using a one-time link an admin issued.
+
+    Needs no sign-in: the token is the proof. The user chooses the password
+    here, so the admin never sees it. Every existing session ends.
+    """
+    if not admin_users.complete_reset(db, payload.token, payload.password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_RESET_DETAIL
+        )
+    db.commit()
+    return ResetPasswordResponse()

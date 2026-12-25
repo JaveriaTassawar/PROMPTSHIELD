@@ -59,15 +59,28 @@ That last command creates the SQLite database and its tables. The
 .venv\Scripts\python.exe -m app.seed.scenarios
 ```
 
-**Make yourself an admin** (to open the Admin panel). Register in the app
-first, then:
+**Create the admin accounts** (to open the Admin panel). Run once per group
+member, each with their own name and email:
 
 ```bash
-.venv\Scripts\python.exe -m app.seed.make_admin you@example.com
+.venv\Scripts\python.exe -m app.seed.make_admin --create "Full Name" name.admin@example.com
 ```
 
-Registration never offers admin, so this server-side command is the only
-way to grant it.
+It asks for a password without showing it. Use a different email from your
+normal testing account, so your admin account is never the one you try
+prompts with. Then sign in on the normal login page; admins land on `/admin`.
+
+| Command | What it does |
+|---|---|
+| `--list` | Shows every admin account |
+| `--reset-password <email>` | Sets a new password, for when no other admin can help |
+| `<email>` | Promotes an existing account |
+
+Registration never offers admin. The first admin can only come from this
+command; after that, an admin can also promote people from the Admin panel.
+
+**After pulling a change that adds a migration**, run `alembic upgrade head`
+again. The admin panel's migration signs everyone out once.
 
 **Run it:**
 
@@ -80,7 +93,7 @@ way to grant it.
 **Check it:**
 
 ```bash
-.venv\Scripts\python.exe -m pytest tests/ -q      # expect 547 passed, 15 skipped (562 with the model)
+.venv\Scripts\python.exe -m pytest tests/ -q      # expect 605 passed, 16 skipped without the model
 ```
 
 ---

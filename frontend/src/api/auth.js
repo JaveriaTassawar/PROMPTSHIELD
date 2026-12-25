@@ -50,3 +50,11 @@ export async function fetchProfile() {
   const { data } = await api.get('/api/profile')
   return data
 }
+
+// POST /api/reset-password -> sets a new password using the one-time token
+// from a link an admin issued. Needs no session. 400 if the link has expired,
+// was already used, or the password breaks the sign-up rules.
+export async function resetPassword({ token, password }) {
+  const { data } = await api.post('/api/reset-password', { token, password })
+  return data
+}

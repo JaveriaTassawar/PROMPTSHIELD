@@ -31,6 +31,21 @@ from app.models.user import (
 )
 
 
+def check_password_fits_bcrypt(value: str) -> str:
+    """Reject before hashing rather than let bcrypt truncate.
+
+    Returns 400 from the API instead of a 500 from the hasher, and
+    the user learns the real reason.
+    """
+    encoded = value.encode("utf-8")
+    if len(encoded) > MAX_PASSWORD_BYTES:
+        raise ValueError(
+            f"password must be at most {MAX_PASSWORD_BYTES} bytes "
+            f"(this one is {len(encoded)})"
+        )
+    return value
+
+
 class RegisterRequest(BaseModel):
     """Body of POST /api/register."""
 
@@ -55,18 +70,7 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _password_fits_bcrypt(cls, value: str) -> str:
-        """Reject before hashing rather than let bcrypt truncate.
-
-        Returns 400 from the API instead of a 500 from the hasher, and
-        the user learns the real reason.
-        """
-        encoded = value.encode("utf-8")
-        if len(encoded) > MAX_PASSWORD_BYTES:
-            raise ValueError(
-                f"password must be at most {MAX_PASSWORD_BYTES} bytes "
-                f"(this one is {len(encoded)})"
-            )
-        return value
+        return check_password_fits_bcrypt(value)
 
     @field_validator("role")
     @classmethod
@@ -152,3 +156,19 @@ class LogoutResponse(BaseModel):
     """Body of POST /api/logout (Task 102)."""
 
     detail: str = "Logged out."
+
+
+class ResetPasswordRequest(BaseModel):
+    """Body of POST /api/reset-password. Same password rules as sign-up."""
+
+    token: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH)
+
+    @field_validator("password")
+    @classmethod
+    def _password_fits_bcrypt(cls, value: str) -> str:
+        return check_password_fits_bcrypt(value)
+
+
+class ResetPasswordResponse(BaseModel):
+    detail: str = "Password updated. Sign in with your new password."
