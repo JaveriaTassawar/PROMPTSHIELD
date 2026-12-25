@@ -109,7 +109,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
             Aria online
           </p>
           <h2 id="aria-guidance-heading" ref={headingRef} tabIndex={-1} className="relative rounded text-2xl font-bold tracking-tight text-fg">
-            Hi, I’m Aria<span className="sr-only"> — security guidance</span>
+            Hi, I’m Aria{' '}<span className="sr-only">— security guidance</span>
           </h2>
           <p className="relative mt-0.5 font-mono text-[11px] tracking-widest text-cyan/85 uppercase">Your AI security guide</p>
           {intro && <p className="relative mt-3 text-base leading-relaxed text-fg sm:text-lg">{intro}</p>}
