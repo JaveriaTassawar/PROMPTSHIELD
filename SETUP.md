@@ -168,7 +168,7 @@ model is not running. Everything else works.
 
    ```bash
    cd backend
-   .venv\Scripts\python.exe -m pip install torch transformers pandas pyarrow
+   .venv\Scripts\python.exe -m pip install torch "transformers>=5.25.0" pandas pyarrow
    ```
 
 3. Point `.env` at it — absolute path, forward slashes:
