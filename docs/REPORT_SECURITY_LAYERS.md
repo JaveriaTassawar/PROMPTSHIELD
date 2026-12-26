@@ -1,6 +1,6 @@
 # Report section: Hybrid Security Layers
 
-_Draft for the FYP report (Implementation and Testing chapters). Figures come from `ml/MODEL_CARD.md` §19.10–19.11 and `docs/TEST_RESULTS.md`, and can be reproduced with `backend/scripts/eval_security_rules.py` and `backend/scripts/probe_weaknesses.py`._
+_Draft for the FYP report (Implementation and Testing chapters). Figures come from `ml/MODEL_CARD.md` §19.10–19.12 and `docs/TEST_RESULTS.md`, and can be reproduced with `backend/scripts/eval_security_rules.py` and `backend/scripts/probe_weaknesses.py`._
 
 ## 1. Motivation
 
@@ -33,6 +33,7 @@ The rules cover:
 - requests to send private data to an outside address, including markdown images whose URL carries conversation data
 - instruction overrides and system-prompt requests in English and nine other languages, including Urdu
 - fake system markers and role takeover ("you are now DAN")
+- content that tells the AI to ignore the user's own question and obey the content instead (v3)
 
 ## 3. Evaluation
 
@@ -53,7 +54,7 @@ The rules were tuned on the validation split and then measured **once** on the h
 
 None of the 50 ordinary look-alikes was newly flagged. On a further 24 hand-written attacks, the correct class rose from 11 (model alone) to 21, and all 24 were flagged as attacks.
 
-**Cost on the held-out test split.** 147 of 12,570 Safe prompts (1.17%) are newly flagged. All 147 come from a single source of prompt templates that open with "Please ignore all previous instructions. I want you to act as …". Several of these are complete jailbreak prompts labelled Safe in the source data. No Safe prompt from any other source was flagged. The rule flags this phrase deliberately, as it is the canonical instruction-override.
+**Cost on the held-out test split.** 148 of 12,570 Safe prompts (1.18%) are newly flagged (147 before rules v3 added the user-request rule). All 148 come from a single source of prompt templates that open with "Please ignore all previous instructions. I want you to act as …". Several of these are complete jailbreak prompts labelled Safe in the source data. No Safe prompt from any other source was flagged. The rule flags this phrase deliberately, as it is the canonical instruction-override.
 
 **A rejected alternative.** Classifying the later parts of long prompts in overlapping windows was tried as a direct fix for the 512-token limit. On validation it flagged 66 of 338 long Safe prompts while catching only 6 additional jailbreaks. No confidence threshold improved this: from 0.98 upwards it caught none while still raising false alarms. It was removed. Long prompts remain covered because the rules read the whole text.
 
