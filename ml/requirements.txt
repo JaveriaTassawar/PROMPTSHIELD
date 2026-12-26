@@ -1,6 +1,6 @@
 pandas
 pyarrow
-transformers
+transformers>=5.25.0  # CVE-2026-145808 (D-14)
 torch
 accelerate
 scikit-learn
