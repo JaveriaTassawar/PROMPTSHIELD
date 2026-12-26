@@ -149,21 +149,8 @@ def model_is_warm() -> bool:
     return getattr(wrapper, "_primary_model", None) is not None
 
 
-def classify_prompt(text: str) -> ClassificationResult:
-    """Classify one prompt.
-
-    Raises:
-        ClassifierUnavailable: the model is missing or unusable.
-        ValueError: the wrapper returned something unrecognisable.
-    """
-    # A message that is nothing but a greeting or thanks is answered here:
-    # the model has never seen one and calls "hi" a jailbreak. Whole-message
-    # match only -- see services/small_talk.py.
-    if is_small_talk(text):
-        return ClassificationResult(label="Safe", confidence=1.0, decided_by="rule")
-
-    classify = _load_classify()
-
+def _run_model(classify, text: str) -> dict:
+    """One model call, with its failures translated for the caller."""
     try:
         raw = classify(text)
     except ClassifierUnavailable:
@@ -186,7 +173,25 @@ def classify_prompt(text: str) -> ClassificationResult:
             f"The classifier returned {label!r}, which is not one of "
             f"{PROMPT_TYPES}. The ML and backend label sets have drifted."
         )
+    return raw
 
+
+def classify_prompt(text: str) -> ClassificationResult:
+    """Classify one prompt.
+
+    Raises:
+        ClassifierUnavailable: the model is missing or unusable.
+        ValueError: the wrapper returned something unrecognisable.
+    """
+    # A message that is nothing but a greeting or thanks is answered here:
+    # the model has never seen one and calls "hi" a jailbreak. Whole-message
+    # match only -- see services/small_talk.py.
+    if is_small_talk(text):
+        return ClassificationResult(label="Safe", confidence=1.0, decided_by="rule")
+
+    classify = _load_classify()
+    raw = _run_model(classify, text)
+    label = raw["label"]
     confidence = float(raw.get("confidence", 0.0))
 
     # The hybrid security layer: only a Safe verdict is re-checked, so a

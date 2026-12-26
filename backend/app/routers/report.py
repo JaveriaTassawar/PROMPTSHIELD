@@ -62,6 +62,9 @@ COLUMNS = (
     "subtype",
     "severity",
     "confidence",
+    "decided_by",
+    "security_rule",
+    "model_verdict",
     "prompt",
     "safe_suggestion",
     "guidance",
@@ -91,6 +94,16 @@ def _utc_iso(value: datetime | None) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _model_verdict(analysis: AnalysisResult | None) -> str:
+    """What the model said when a security rule overrode it, e.g.
+    "Safe (0.9750)"; empty when the model's verdict is the one reported."""
+    if analysis is None or analysis.model_prompt_type is None:
+        return ""
+    if analysis.model_confidence is None:
+        return analysis.model_prompt_type
+    return f"{analysis.model_prompt_type} ({analysis.model_confidence:.4f})"
+
+
 def _row(prompt: Prompt) -> list:
     analysis = prompt.analysis
     return [
@@ -101,6 +114,9 @@ def _row(prompt: Prompt) -> list:
         analysis.subtype.subtype_name if analysis and analysis.subtype else "",
         analysis.severity_level if analysis else "",
         round(analysis.confidence_score, 4) if analysis and analysis.confidence_score is not None else "",
+        (analysis.decided_by or "") if analysis else "",
+        (analysis.security_rule or "") if analysis else "",
+        _model_verdict(analysis),
         prompt.prompt_text,
         analysis.suggestion.suggested_prompt if analysis and analysis.suggestion else "",
         analysis.guidance.message_text if analysis and analysis.guidance else "",

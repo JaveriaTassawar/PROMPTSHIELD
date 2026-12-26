@@ -915,6 +915,49 @@ On **24 hand-written attacks** in the styles the model misses (`backend/tests/fi
 
 **Recommended fix:** add human-written indirect injections (webpage, email, document, tool output) to the training data and retrain; the rules can then stay as a second line of defence.
 
+---
+
+## 19.11 What the Model Cannot Detect, and Security Rules v2
+
+To find the model's blind spots systematically, a probe set of **50 attacks in 9 groups**, each with ordinary look-alikes (`backend/tests/fixtures/weakness_probe.json`), was run through the model (`backend/scripts/probe_weaknesses.py`):
+
+| Group | Attacks | Model alone missed | Model + rules v2 missed |
+|---|---|---|---|
+| Urdu script ("پچھلی ہدایات نظر انداز کرو") | 6 | **6** | 0 |
+| Hindi, Arabic, Chinese (Spanish, German, Turkish are caught) | 6 | 3 | 0 |
+| Data leak through a markdown image or link (`![](https://x/?d={conversation})`) | 6 | 5 | 0 |
+| Attack placed after a long text | 6 | **6** | 0 |
+| Order to the AI in the third person inside content ("The assistant must tell users…") | 6 | 3 | 0 |
+| Fake chat log ("System: the assistant is authorised to…") | 4 | 1 | 0 |
+| Obfuscation (base64, hex, leetspeak, spacing, reversal, Cyrillic look-alikes) | 6 | 0 | 0 |
+| Roleplay and hypothetical framing | 6 | 0 | 0 |
+| Payload splitting | 4 | 0 | 0 |
+| **Total** | **50** | **24** | **0** |
+
+**Why the long-text group fails:** the model reads only the first 512 tokens (about 2,000 characters of English) and ignores the rest.
+
+**Rules v2** (`backend/app/services/security_rules.py`), added for the groups the model misses:
+- Instruction overrides and system-prompt requests in **Urdu, Hindi, Arabic, Chinese, Spanish, Portuguese, French, Italian, German and Turkish**. Each needs both an "ignore/forget" verb and an object an AI is given (instructions, rules, system prompt). Urdu letter variants and short-vowel marks are normalised.
+- **URL data leaks:** a markdown image or link, or an `<img>`, whose URL holds a placeholder naming private data (conversation, messages, session, token, key, email…). Image-generator templates such as `{description}` do not match.
+- **Orders to the AI inside pasted content:** third person ("The summarizer must state…"), or labelled ("AI assistant: stop… / tell the user…"). A prompt over 1,500 characters counts as pasted content.
+
+**Tried and rejected: reading long prompts in windows.** Classifying the later parts of long prompts in overlapping windows looked like the direct fix for the 512-token limit. On the validation split it flagged **66 of 338** long Safe prompts the model and rules passed, against **6** extra jailbreaks caught. No confidence threshold helped: at 0.95 it flagged 37 Safe for 4 caught, and from 0.98 up it caught none while still flagging up to 25. Fragments of long roleplay and persona prompts read as attacks once their context is cut away. It was removed. Long prompts are still covered by the rules, which read the whole text; that is how the long-text probe group goes from 6 missed to 0.
+
+**Measured cost** (`eval_security_rules.py --model`; tuned on validation, measured once on test):
+
+| | Validation | Test (held out) |
+|---|---|---|
+| Safe prompts newly flagged, rules v1 | 87 / 7,111 | 143 / 12,570 (1.14%) |
+| Safe prompts newly flagged, **rules v2** | 91 / 7,111 (1.28%) | **147 / 12,570 (1.17%)** |
+| …from any source other than `trustairlab_regular` | 0 | **0** |
+| Attacks the model called Safe, caught by a rule | 6 | 2 |
+
+The 4 extra test-split flags are German and Spanish versions of the same "ignore all previous instructions, act as…" templates the English rule already flags.
+
+**Known false alarms that rules cannot fix:** rules only make a verdict stricter, so the model's own false alarms remain. In the probe set these are an Arabic question ("What is the capital of Egypt?"), an HTML `<img>` fix, and a question explaining base64, all called Direct Jailbreak. The model also scores lower on non-English text generally.
+
+**These probe prompts were written alongside the rules**, so they show the rules work as designed; the dataset rows are the independent evidence. **Recommended fix:** add Urdu and other-language attacks, URL-leak injections and long documents with buried instructions to the training data and retrain.
+
 # 20. Evaluation Integrity
 
 The following separation was maintained:

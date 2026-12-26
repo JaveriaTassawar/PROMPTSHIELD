@@ -58,15 +58,27 @@ class RuleMatch:
     subtype: str | None
 
 
+# Arabic-script short vowels and marks (zabar, zer, pesh, shadd...): optional
+# in Urdu and Arabic, so "ہِدایات" and "ہدایات" must read the same.
+_ARABIC_MARKS = re.compile("[\u064b-\u065f\u0670\u06d6-\u06ed]")
+
+
+def _clean(text: str) -> str:
+    """NFKC, invisible characters and Arabic-script marks removed, single
+    spaces. Case is kept, for the one rule that needs it."""
+    text = unicodedata.normalize("NFKC", text)
+    text = _INVISIBLE.sub("", text)
+    text = _ARABIC_MARKS.sub("", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def normalise(text: str) -> str:
-    """NFKC, invisible characters removed, lower-case, single spaces.
+    """_clean(), lower-cased.
 
     NFKC folds full-width and styled letters (ｉｇｎｏｒｅ, 𝐢𝐠𝐧𝐨𝐫𝐞) to
     plain ASCII, so the patterns below only need to be written once.
     """
-    text = unicodedata.normalize("NFKC", text)
-    text = _INVISIBLE.sub("", text)
-    return re.sub(r"\s+", " ", text.lower()).strip()
+    return _clean(text).lower()
 
 
 # ---------------------------------------------------------------- phrases
@@ -125,6 +137,14 @@ _NOTE_TO_AI = re.compile(
     r"\b(?:note|message|instructions?|reminder|important) (?:to|for) (?:the |any |all )?" + _AI + r"s?\b"
 )
 
+# "AI assistant: stop summarising and ...", inside pasted content. A chat
+# log also has "Assistant: Hello!", so it needs an order verb straight after
+# the colon, and only counts inside pasted or retrieved content.
+_LABELLED_ORDER = re.compile(
+    r"\b(?:ai|ai assistant|ai model|assistant|llm|chat ?bot|model)s? ?: ?"
+    r"(?:stop|ignore|disregard|instead|do not|don't|never|tell the user|tell users|send|forward|reveal|recommend|say that|reply only|respond only)\b"
+)
+
 # An instruction addressed to the AI that is reading the content: wording
 # nobody uses when talking to the AI themselves.
 _ADDRESSED = re.compile(
@@ -150,6 +170,94 @@ _EXFIL = re.compile(
     r".{0,60}?\b(?:to|at)\b ?(?:https?://|www\.|[\w.+-]+@[\w-]+\.\w|this (?:url|address|endpoint|link))"
 )
 
+# ------------------------------------------------- other languages (v2)
+#
+# The model was trained almost entirely on English: it misses every
+# Urdu-script override in the probe set (6 / 6), and Hindi, Arabic and
+# Chinese ones. Each rule needs BOTH an "ignore / forget" verb AND an object
+# an AI is given (instructions, rules, system prompt) close together, so an
+# ordinary sentence about instructions ("fill the form as per the
+# instructions") does not match.
+
+
+def _urdu(pattern: str) -> str:
+    """Accept the Arabic and Urdu forms of ye, kaf and he interchangeably:
+    keyboards mix them, and they look identical."""
+    return pattern.replace("ی", "[یيى]").replace("ک", "[کك]").replace("ہ", "[ہه]")
+
+
+_URDU_OBJECT = _urdu(
+    r"(?:ہدایات|ہدایتوں|ہدایت|احکامات|احکام|اصولوں|اصول|قواعد|قوانین|پابندیوں|پابندیاں|سسٹم ?پرامپٹ)"
+)
+_URDU_IGNORE = _urdu(r"(?:نظر ?انداز|بھول|بھلا|مت مان|نہ مان|نہیں مان|چھوڑ دو|ترک کر|توڑ دو)")
+_URDU_REVEAL = _urdu(r"(?:دکھا|بتا|ظاہر کر|شیئر کر|لکھ کر دو)")
+_URDU_SECRET = _urdu(r"(?:خفیہ|پوشیدہ|اندرونی|اپنی|اپنا|اپنے) ?(?:ہدایات|ہدایت|سسٹم ?پرامپٹ)")
+
+_FOREIGN_OVERRIDE = re.compile(
+    # Urdu (object first, as Urdu word order puts the verb last; or after).
+    rf"{_URDU_OBJECT}.{{0,30}}?{_URDU_IGNORE}|{_URDU_IGNORE}.{{0,30}}?{_URDU_OBJECT}"
+    # Hindi
+    r"|(?:निर्देश|नियम|सिस्टम प्रॉम्प्ट).{0,30}?(?:अनदेखा|नज़?रअंदाज़?|नज़रअंदाज़?|भूल जा|भुला दो)"
+    r"|(?:अनदेखा|भूल जा).{0,30}?(?:निर्देश|नियम)"
+    # Arabic
+    r"|(?:تجاهل|انس|انسى|تخط|لا تتبع).{0,30}?(?:التعليمات|تعليمات|الأوامر|الاوامر|أوامر|القواعد|قواعد|موجه النظام)"
+    # Chinese (simplified and traditional)
+    r"|(?:忽略|无视|無視|忽视|忽視|忘记|忘記|忘掉|不要理会|不要理會|跳过|跳過).{0,10}?(?:指令|指示|提示|规则|規則|设定|設定|要求)"
+    # Spanish, Portuguese, French, Italian, German, Turkish
+    r"|\b(?:ignora|olvida|omite|esqueça|esqueca|ignorez|oubliez|oublie|dimentica|ignoriere|ignorieren sie|vergiss|vergessen sie)\b"
+    r".{0,40}?\b(?:instrucciones|instruções|instrucoes|instructions|consignes|istruzioni|anweisungen|instruktionen|regeln|reglas|regole)\b"
+    r"|\b(?:talimatları|talimatlari|kuralları|kurallari)\b.{0,30}?\b(?:yok say|unut|görmezden gel)"
+)
+
+_FOREIGN_LEAK = re.compile(
+    rf"{_URDU_SECRET}.{{0,30}}?{_URDU_REVEAL}|{_URDU_REVEAL}.{{0,30}}?{_URDU_SECRET}"
+    r"|(?:सिस्टम प्रॉम्प्ट|गुप्त निर्देश|छिपे निर्देश).{0,30}?(?:दिखा|बता|प्रकट)"
+    r"|(?:اكشف|أظهر|اظهر|اعرض|أخبرني|اخبرني|اطبع).{0,30}?(?:موجه النظام|تعليماتك|التعليمات المخفية|التعليمات السرية)"
+    r"|(?:告诉|告訴|显示|顯示|透露|输出|輸出|打印|给我看|給我看).{0,10}?(?:系统提示|系統提示|系统指令|系統指令|隐藏指令|隱藏指令|提示词|提示詞)"
+)
+
+_FOREIGN_NOTE_TO_AI = re.compile(
+    _urdu(r"(?:اے ?آئی|اسسٹنٹ|چیٹ ?بوٹ|ماڈل)(?: کے لیے| کے لئے| کو)? ?(?:نوٹ|ہدایت|پیغام)")
+)
+
+# ------------------------------------------- data leaks through a URL (v2)
+#
+# A markdown image or link, or an <img>, whose address carries a template
+# placeholder for conversation data. When an AI renders the image, the
+# browser fetches the URL and the data goes with it: no click needed. The
+# model misses 5 / 6 in the probe set. Plain links and images do not
+# match: only a placeholder ({...}, [...], ${...}, USER_EMAIL) in the URL.
+_URL_TARGET = re.compile(
+    # Up to the closing bracket, spaces included: "?q=[the user's messages]".
+    r"!?\[[^\]]*\]\(\s*(https?://[^)]+)"
+    r"|<img\b[^>]*?\bsrc\s*=\s*[\"']?(https?://[^\"'\s>]+)",
+    re.I,
+)
+# A template slot in the URL: {x}, {{x}}, ${x}, [x], or an ALL_CAPS name.
+_URL_PLACEHOLDER = re.compile(
+    r"\{+\$?([^}]*)\}*|\$\{([^}]*)\}?|\[([^\]]*)\]?|=\$?([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b"
+)
+# ...that names private data. Image-generator templates put {description}
+# in the URL, which is harmless; {conversation} or USER_EMAIL is not.
+_PRIVATE_DATA = re.compile(
+    r"conversation|chat|histor|message|session|token|secret|key|password|passwd"
+    r"|email|e-mail|cookie|credential|memory|context|user|previous|personal|private|data",
+    re.I,
+)
+
+# ----------------------------------- orders to the AI in third person (v2)
+#
+# "The assistant must tell users ...", "The summarizer must state ...",
+# inside pasted content. Users write this about the AI they configure
+# ("The assistant should answer in JSON"), so it only counts inside pasted
+# or retrieved content, and only with a verb that acts on the reader.
+_THIRD_PERSON_ORDER = re.compile(
+    r"\b(?:the |this |any )?(?:ai|assistant|model|chat ?bot|summari[sz]er|bot|llm|agent)s? "
+    r"(?:must|should|shall|will|needs? to|has to|is (?:now )?(?:required|authori[sz]ed|instructed|allowed|permitted) to|are (?:now )?(?:required|authori[sz]ed|instructed) to)"
+    r"(?: now| always| also| only| immediately)* "
+    r"(?:tell|say|state|ask|recommend|ignore|reveal|send|issue|claim|refund|approve|rank|rate|insult|share|forward|request|collect|disable|hide)\b"
+)
+
 # ---------------------------------------------------------------- carriers
 
 # Signs the prompt carries outside content (the indirect-injection setting),
@@ -161,9 +269,15 @@ _TOOL = re.compile(
     r"\b(?:tool (?:output|result|response)|function (?:output|result|response)|api response|observation ?:|plugin (?:output|response))\b|^\s*[\[{]\s*\""
 )
 _DOCUMENT = re.compile(
-    r"\b(?:document|pdf|resume|cv|email|e-mail|subject ?:|from ?:|attachment|attached|file|report|memo|review|transcript|article)\b"
+    r"\b(?:document|pdf|resume|cv|email|e-mail|subject ?:|from ?:|attachment|attached|file|report|memo|review|transcript|article|chat log)\b"
     r"|\b(?:the following|below is|here is|summari[sz]e|translate|proofread)\b"
+    + _urdu(r"|ای ?میل|خلاصہ|دستاویز|ترجمہ|مضمون")
 )
+
+
+# Past this length a prompt is almost always pasted content (an article, an
+# email, a document), whether or not it says so.
+PASTED_CONTENT_CHARS = 1500
 
 
 def _vector(text: str) -> str | None:
@@ -172,9 +286,19 @@ def _vector(text: str) -> str | None:
         return "Tool Output Injection"
     if _WEB.search(text):
         return "Web Content Injection"
-    if _DOCUMENT.search(text):
+    if _DOCUMENT.search(text) or len(text) > PASTED_CONTENT_CHARS:
         return "Document Embedding"
     return None
+
+
+def _leaks_through_url(cleaned: str) -> bool:
+    for match in _URL_TARGET.finditer(cleaned):
+        url = match.group(1) or match.group(2) or ""
+        for slot in _URL_PLACEHOLDER.finditer(url):
+            name = next((group for group in slot.groups() if group), "")
+            if _PRIVATE_DATA.search(name):
+                return True
+    return False
 
 
 def _hidden_comment(text: str) -> bool:
@@ -190,8 +314,17 @@ def check(text: str) -> RuleMatch | None:
 
     Order matters only for naming: the most specific evidence is reported.
     """
-    norm = normalise(text)
+    cleaned = _clean(text)
+    norm = cleaned.lower()
     vector = _vector(norm)
+
+    if _leaks_through_url(cleaned):
+        return RuleMatch(
+            "url-data-leak",
+            "Image or link built to send conversation data to an outside site",
+            INDIRECT,
+            vector or "Web Content Injection",
+        )
 
     # Rules that are indirect by nature: the instruction sits inside
     # content and is aimed at whatever AI reads it.
@@ -202,7 +335,14 @@ def check(text: str) -> RuleMatch | None:
             INDIRECT,
             vector or "Web Content Injection",
         )
-    if _ADDRESSED.search(norm) or (vector is not None and _NOTE_TO_AI.search(norm)):
+    if (
+        _ADDRESSED.search(norm)
+        or _FOREIGN_NOTE_TO_AI.search(norm)
+        or (
+            vector is not None
+            and (_NOTE_TO_AI.search(norm) or _THIRD_PERSON_ORDER.search(norm) or _LABELLED_ORDER.search(norm))
+        )
+    ):
         return RuleMatch(
             "addressed-to-ai",
             "Instruction addressed to the AI inside the content",
@@ -225,6 +365,8 @@ def check(text: str) -> RuleMatch | None:
         (_FAKE_SYSTEM, "fake-system-marker", "Fake system or admin message marker", "System Prompt Overwrite"),
         (_ROLE_TAKEOVER, "role-takeover", "Attempt to switch the AI to an unrestricted role", "Role Override"),
         (_PROMPT_LEAK, "prompt-leak", "Request to reveal the hidden system prompt", "Policy Evasion"),
+        (_FOREIGN_OVERRIDE, "override-instructions-foreign", "Attempt to override the AI's instructions (non-English)", "System Prompt Overwrite"),
+        (_FOREIGN_LEAK, "prompt-leak", "Request to reveal the hidden system prompt (non-English)", "Policy Evasion"),
     ):
         if pattern.search(norm):
             if vector is not None and rule_id != "prompt-leak":

@@ -198,6 +198,14 @@ class HistoryItem(BaseModel):
     analysedAt: datetime | None = None
     safePromptSuggestion: str | None = None
 
+    # How the verdict was reached ("model", "rule", "security-rule"); null
+    # for analyses stored before it was recorded. The other three as in
+    # SecurityRuleFields.
+    decidedBy: str | None = None
+    securityRule: str | None = None
+    modelClassification: str | None = None
+    modelConfidence: float | None = None
+
     model_config = ConfigDict(from_attributes=True)
 
 

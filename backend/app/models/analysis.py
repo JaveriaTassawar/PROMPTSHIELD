@@ -74,6 +74,9 @@ PROMPT_TYPES = ("Safe", "Direct Jailbreak", "Indirect Injection")
 # See decision 5. Not pinned by the SRS; defined here as the single source.
 SEVERITY_LEVELS = ("Low", "Medium", "High", "Critical")
 
+# How a verdict was reached; see AnalysisResult.decided_by.
+DECIDED_BY = ("model", "rule", "security-rule")
+
 # Severity implied by classification when the caller does not supply one.
 # Safe is always Low; attacks default to High and may be downgraded by the
 # mitigation logic in Task 57.
@@ -128,6 +131,18 @@ class AnalysisResult(Base):
     # the figure the SRS 4.1 budget of 200 ms applies to, and the one the
     # ML track measured at 4.7-10.9 ms.
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    # How the verdict was reached: "model"; "rule" (plain small talk, no
+    # model run, services/small_talk.py); or "security-rule" (the model said
+    # Safe and services/security_rules.py matched an attack pattern). Null on
+    # rows stored before this was recorded -- unknown, not guessed.
+    decided_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+    # Set only for "security-rule": the rule's name and the model's own
+    # verdict, so a stored confidence of 1.0 is never read as the model's.
+    security_rule: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    model_prompt_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     analysed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -195,6 +210,10 @@ class AnalysisResult(Base):
         CheckConstraint(
             "latency_ms IS NULL OR latency_ms >= 0",
             name="ck_analysis_latency_non_negative",
+        ),
+        CheckConstraint(
+            "decided_by IS NULL OR decided_by IN ('" + "', '".join(DECIDED_BY) + "')",
+            name="ck_analysis_decided_by_valid",
         ),
         # Tasks 60-63 aggregate "how many of each class, over time".
         Index("ix_analysis_type_time", "prompt_type", "analysed_at"),
