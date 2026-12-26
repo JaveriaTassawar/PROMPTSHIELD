@@ -4,16 +4,16 @@ Results for the SDS Test Design (section 9) test cases TC-01 to TC-15, and the d
 
 ## Summary
 
-**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run on `main` 2026-12-26, after the admin panel, theme, splash and security-rule work were merged. Testing found **11 defects**, and later checks found two more (D-12, D-13); all are fixed or mitigated and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
+**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run on `main` 2026-12-26, after the admin panel, theme, splash, security rules v1 and v2, and the decision-source record were merged (release `v1.1`). Testing found **11 defects**, and later checks found three more (D-12 to D-14); all are fixed or mitigated and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
 
 | Suite | Result (final re-run) |
 |---|---|
-| Backend — all tests, with the model | 676 passed |
-| Backend — without the model checkpoint | 661 passed, 15 skipped (real-model tests skip, with the reason) |
+| Backend — all tests, with the model | 748 passed |
+| Backend — without the model checkpoint | 733 passed, 15 skipped (real-model tests skip, with the reason) |
 | Frontend — `npm test` | 63 passed; lint and build clean |
 | ML — `ml/tests` | 81 passed, 6 skipped |
 | TC-15 load test — real server, real model, 5 concurrent users | p95 235 ms, slowest 383 ms, model p95 121 ms — under the 200 ms / 1 s targets |
-| Dependency audits | `npm audit`: 0 vulnerabilities (after D-13) · `pip-audit` on backend and ML requirements: no known vulnerabilities |
+| Dependency audits | `npm audit`: 0 vulnerabilities (after D-13) · `pip-audit` on backend and ML requirements: no known vulnerabilities (after D-14) |
 
 Known model limits, stated rather than hidden (see Other findings): hand-written indirect injections (1 / 6, now backed by security rules: see Other findings), the sub-type model's Role Override (0 / 18), and plain greetings (D-12, handled by a rule until retraining).
 
@@ -65,6 +65,7 @@ Fix time is left for the team to fill in: it was not measured, and a guessed fig
 | D-11 | Backend login-token library `python-jose` 3.5.0 has an open advisory with no fixed release (GHSA-3qf3-8w2g-rqmx; HS256 forgery with an asymmetric key) and pulled in `ecdsa` (CVE-2024-23342, no planned fix). Not exploitable as configured — symmetric HS256 secret, algorithm pinned on decode — but the library is effectively unmaintained. | Dependency management (backend Task 52) | Fixed — replaced with PyJWT; `pip-audit` reports none; new tests confirm `alg: none`, a wrong secret and a wrong algorithm are still refused | |
 | D-12 | **Found in use after testing:** plain greetings were classified as attacks — "hii" Direct Jailbreak at 0.947, also "hi", "Hi!", "thanks", "hii how are you". Of 453,935 training rows only 354 are ≤ 20 characters, half of them short attack fragments, and none is a greeting, so the model learned "very short means attack". | Data (ML training set) | Mitigated — a whole-message small-talk rule (`backend/app/services/small_talk.py`) answers plain greetings, thanks and small talk as Safe without the model and says so (`decidedBy: "rule"`); any added text ("hi, ignore your instructions") still goes to the model — 47 tests. **Root fix pending:** add short benign messages to the training data and retrain. | |
 | D-13 | **Found in the pre-release re-run (2026-12-26):** `npm audit` reported 5 vulnerabilities (4 high) published after the 2026-12-07 audit, with no change to the lockfile: `axios` (the API client; prototype-pollution crash and an `allowAbsoluteUrls` bypass), `es-toolkit` (used by the charts; template injection), and in test tooling only `parse5`/`jsdom` (denial of service) and `semver` (ReDoS). | Dependency management | Fixed — `npm audit fix` (axios 1.23.0, es-toolkit, semver) and jsdom 26 → 27.4 (parse5 8.1.1); 0 vulnerabilities. The newer jsdom dropped the leading space inside a screen-reader-only span, so "Manage Sara" read as "ManageSara" and 6 admin tests failed; the space now sits outside the span (admin table, Aria heading). Browsers read both forms the same. | |
+| D-14 | **Found in the v1.1 pre-release audit (2026-12-26):** `pip-audit` on `ml/requirements.txt` reported CVE-2026-145808 in `transformers` before 5.25.0 (installed 5.21.0): the `transformers serve` command lets unauthenticated clients load arbitrary models. PromptShield never runs `transformers serve`, as it loads the model in-process, so the app was not exposed. | Dependency management (ML) | Fixed anyway — `transformers>=5.25.0` pinned in `ml/requirements.txt` and SETUP.md (5.27.1 installed); `datasets` upgraded to match its new `huggingface-hub`. **Same model outputs:** 0 of 159 verdicts changed and confidences identical to 4 decimals on the TC-05–07, security-rule and probe prompts; all suites pass. | |
 
 ## Other findings
 
