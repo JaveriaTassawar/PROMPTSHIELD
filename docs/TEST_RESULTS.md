@@ -4,7 +4,7 @@ Results for the SDS Test Design (section 9) test cases TC-01 to TC-15, and the d
 
 ## Summary
 
-**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run on `main` 2026-12-26, after the admin panel, theme, splash, security rules v1 and v2, and the decision-source record were merged (release `v1.1`). Testing found **11 defects**, and later checks found three more (D-12 to D-14); all are fixed or mitigated and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
+**All 15 SDS test cases pass** (TC-01 to TC-15), final re-run on `main` 2026-12-26, after the admin panel, theme, splash, security rules v1 and v2, and the decision-source record were merged (release `v1.1`). Two later fixes are in release `v1.3` (2026-12-26): security rules v3 and the small-talk extension for introductions, re-tested with backend 797 passed with the model and frontend 63. Testing found **11 defects**, and later checks found three more (D-12 to D-14); all are fixed or mitigated and logged below for the Appendix B IV&V table; 6 of the 15 cases failed on first run (TC-01, TC-09, TC-11, TC-12, TC-15, and TC-02's wording) and pass after their fixes.
 
 | Suite | Result (final re-run) |
 |---|---|
