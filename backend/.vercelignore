@@ -1,0 +1,61 @@
+# Local Python environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Test and coverage artifacts
+tests/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local environment and credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local SQLite databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Migration tooling
+alembic/
+alembic.ini
+
+# Local verification utilities
+scripts/check_phase3.py
+
+# Documentation and local reports
+PHASE3.md
+*.log
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Never upload downloaded weights or a previous successful build marker
+model_artifacts/
+app/verified_cpu.py
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.ckpt
