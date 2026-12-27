@@ -43,6 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.analysis import AnalysisResult
@@ -96,6 +97,15 @@ def analyze_prompt(
     user: User = Depends(get_current_user),
 ) -> AnalyzeResponse:
     """Classify a prompt and record the result."""
+    if not get_settings().ml_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "AI-powered prompt analysis is temporarily unavailable. "
+                "No prompt was saved."
+            ),
+        )
+
     # Stored first -- see decision 1.
     prompt = Prompt(user_id=user.user_id, prompt_text=payload.prompt)
     db.add(prompt)

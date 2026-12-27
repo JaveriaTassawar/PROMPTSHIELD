@@ -74,6 +74,10 @@ class Settings:
 
         self.environment = os.getenv("ENVIRONMENT", "development").lower()
         self.debug = self.environment == "development"
+        self.ml_enabled = os.getenv(
+            "PROMPTSHIELD_ML_ENABLED",
+            "false" if self.environment == "production" else "true",
+        ).strip().lower() == "true"
 
         # SQLite by default so a fresh clone runs with no database to install.
         self.database_url = os.getenv(
