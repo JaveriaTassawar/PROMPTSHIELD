@@ -110,6 +110,44 @@ class Settings:
         Checked at import rather than at first request: a server that boots
         and then issues forgeable tokens is worse than one that never boots.
         """
+        if self.environment == "production" or os.getenv("VERCEL") == "1":
+            import re
+            from sqlalchemy.engine import make_url
+
+            expected = os.getenv(
+                "APPROVED_NEON_HOST", ""
+            ).strip().lower()
+            try:
+                url = make_url(self.database_url)
+            except Exception:
+                raise RuntimeError("Invalid production database URL") from None
+
+            if not (
+                self.environment == "production"
+                and re.fullmatch(
+                    r"ep-[a-z0-9-]+-pooler\.(?:[a-z0-9-]+\.)+neon\.tech",
+                    expected,
+                )
+                and url.drivername == "postgresql+psycopg"
+                and url.host == expected
+                and url.port in (None, 5432)
+                and url.database == "neondb"
+                and url.username
+                and url.password
+                and url.query.get("sslmode") == "verify-full"
+                and set(url.query) <= {
+                    "sslmode",
+                    "channel_binding",
+                }
+                and url.query.get("channel_binding") in (
+                    None,
+                    "require",
+                )
+            ):
+                raise RuntimeError(
+                    "Approved pooled PostgreSQL configuration required"
+                )
+
         if self.environment == "development":
             return
 

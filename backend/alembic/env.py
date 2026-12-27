@@ -59,7 +59,8 @@ if config.config_file_name is not None:
 settings = get_settings()
 
 # Decision 1: the app's URL wins over anything in alembic.ini.
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# ConfigParser consumes doubled percent signs in URL-encoded credentials.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
