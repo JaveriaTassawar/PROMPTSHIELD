@@ -43,6 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.analysis import AnalysisResult
@@ -55,6 +56,7 @@ from app.schemas.analysis import (
     AnalyzeRequest,
     AnalyzeResponse,
     DEFAULT_PAGE_SIZE,
+    HarmfulContent,
     MAX_PAGE_SIZE,
     AvatarGuideRequest,
     AvatarGuideResponse,
@@ -70,6 +72,7 @@ from app.services.classifier import (
     security_rule_fields,
 )
 from app.services.guidance import build_guidance
+from app.services.harmful_content import check_harmful_content
 from app.services.mitigation import build_suggestion
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -148,6 +151,14 @@ def analyze_prompt(
         else None
     )
 
+    # Separate from the injection result, and after its timing. Never raises:
+    # a failure comes back as "unavailable".
+    harmful = (
+        check_harmful_content(payload.prompt)
+        if get_settings().harmful_content_enabled
+        else None
+    )
+
     prompt.status = "analyzed"
 
     analysis = AnalysisResult(
@@ -161,6 +172,9 @@ def analyze_prompt(
         security_rule=result.security_rule,
         model_prompt_type=result.model_label,
         model_confidence=result.model_confidence,
+        harmful_status=harmful.status if harmful else None,
+        harmful_category=harmful.category if harmful else None,
+        harmful_decided_by=harmful.decided_by if harmful else None,
     )
     db.add(analysis)
     db.flush()
@@ -215,6 +229,15 @@ def analyze_prompt(
         subtypeReliable=result.subtype_reliable,
         decidedBy=result.decided_by,
         **security_rule_fields(result),
+        harmfulContent=(
+            HarmfulContent(
+                status=harmful.status,
+                category=harmful.category,
+                decidedBy=harmful.decided_by,
+            )
+            if harmful
+            else None
+        ),
         safePromptSuggestion=(
             suggestion.suggested_prompt if suggestion is not None else None
         ),

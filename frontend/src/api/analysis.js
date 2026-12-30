@@ -5,7 +5,11 @@
 //   { promptId, classification, subtype, severity, confidenceScore,
 //     subtypeConfidence, subtypeReliable, decidedBy, securityRule,
 //     modelClassification, modelConfidence, safePromptSuggestion,
-//     avatarFeedback }
+//     avatarFeedback, harmfulContent }
+//
+// `harmfulContent` is null when that check is off, else { status: 'flagged' |
+// 'not_flagged' | 'unavailable', category, decidedBy }. It is separate from
+// `classification`, which can be Safe for a harmful prompt.
 //
 // `decidedBy` is "model", "rule" (plain small talk, no model run) or
 // "security-rule": the model said Safe but the backend's hybrid security

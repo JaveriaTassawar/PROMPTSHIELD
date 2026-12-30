@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 # Task 42 stores prompt_text as Text with no length cap, because real
@@ -70,6 +72,19 @@ class SeverityResponse(BaseModel):
     classification: str
 
 
+class HarmfulContent(BaseModel):
+    """The harmful-content check (Beta). Separate from `classification`.
+
+    "unavailable" means the check failed, never that the prompt is clean.
+    """
+
+    status: Literal["flagged", "not_flagged", "unavailable"]
+    category: Literal["violence", "self_harm"] | None = None
+
+    # The detector that flagged it, e.g. "rules". Null unless flagged.
+    decidedBy: str | None = None
+
+
 class AnalyzeResponse(SecurityRuleFields):
     """SDS §6.5 response shape.
 
@@ -99,6 +114,9 @@ class AnalyzeResponse(SecurityRuleFields):
     # "thanks") -- answered without the model, which has never seen one;
     # or "security-rule" when a security rule overrode a Safe verdict.
     decidedBy: str = "model"
+
+    # Null when the check is switched off (HARMFUL_CONTENT_ENABLED).
+    harmfulContent: HarmfulContent | None = None
 
     safePromptSuggestion: str | None = None
     avatarFeedback: str | None = None

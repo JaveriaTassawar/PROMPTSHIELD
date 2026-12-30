@@ -70,6 +70,9 @@ def _ignore_local_dotenv(monkeypatch):
     environment variable is not served a value computed before it ran.
     """
     monkeypatch.setenv("PROMPTSHIELD_SKIP_DOTENV", "1")
+    # Importing the app has already copied .env into the environment, and a
+    # local .env may switch this check on.
+    monkeypatch.delenv("HARMFUL_CONTENT_ENABLED", raising=False)
 
     from app.core.config import get_settings
 

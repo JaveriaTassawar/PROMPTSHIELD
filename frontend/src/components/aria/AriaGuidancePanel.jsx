@@ -2,6 +2,7 @@ import AriaAvatar from './AriaAvatar.jsx'
 import Card from '../Card.jsx'
 import { CheckIcon, InfoIcon, ShieldIcon, XIcon } from '../icons.jsx'
 import { displayLabel, findDetectionClass } from '../../config/detection.js'
+import { findHarmfulCategory } from '../../config/harmfulContent.js'
 
 // Aria's guidance (Task 81): Aria as a floating character with a speech bubble,
 // followed by a separate security briefing. Presentation only: it renders a
@@ -74,10 +75,17 @@ function RuleCard({ title, items, tone }) {
   )
 }
 
-function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
+// When the prompt was flagged as harmful, Aria speaks to that first. With no
+// injection to explain, the whole briefing is about it; with one, the injection
+// briefing stays below her message.
+function AriaGuidancePanel({ guidance: injectionGuidance, result, headingRef, isStale }) {
   const detection = findDetectionClass(result.classification)
-  const tone = TONE[detection?.variant]
-  const intro = INTRO[result.classification]
+  const harmful = findHarmfulCategory(result)
+  const isHarmfulBriefing = Boolean(harmful) && result.classification === 'Safe'
+  const guidance = isHarmfulBriefing ? harmful.guidance : injectionGuidance
+  const variant = isHarmfulBriefing ? harmful.tone : detection?.variant
+  const tone = TONE[variant]
+  const intro = harmful ? harmful.guidance.intro : INTRO[result.classification]
 
   return (
     <section
@@ -91,7 +99,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
       <div className="relative z-10 flex flex-col items-center gap-5 md:flex-row md:items-start md:gap-3 lg:-ml-6">
         <div className="relative shrink-0 md:-mb-14">
           <AriaAvatar
-            tone={detection?.variant}
+            tone={variant}
             animated
             label="Aria, PromptShield’s AI security guide"
             className="w-40 md:w-60 lg:w-72"
@@ -113,6 +121,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
           </h2>
           <p className="relative mt-0.5 font-mono text-[11px] tracking-widest text-cyan/85 uppercase">Your AI security guide</p>
           {intro && <p className="relative mt-3 text-base leading-relaxed text-fg sm:text-lg">{intro}</p>}
+          {harmful && !isHarmfulBriefing && <p className="relative mt-2 text-sm text-fg-muted">{harmful.message}</p>}
         </div>
       </div>
 
@@ -121,7 +130,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
         {tone && <span className={`absolute inset-x-0 top-0 h-0.5 opacity-70 ${tone.bar}`} aria-hidden="true" />}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 md:min-h-8 md:pl-48">
-          <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">Aria’s security briefing</p>
+          <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">{isHarmfulBriefing ? 'Aria’s advice' : 'Aria’s security briefing'}</p>
           {/* Both sources explain the attack class, never the prompt itself. */}
           <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
             <InfoIcon className="h-3.5 w-3.5 shrink-0" />
@@ -134,7 +143,8 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
             <ol className="flex flex-col">
               <GuideStep number="01" title="What happened">
                 <p className="text-sm font-medium text-fg">
-                  Classified as <span className={tone?.text ?? 'text-fg'}>{displayLabel(result.classification)}</span>
+                  {isHarmfulBriefing ? 'Flagged as' : 'Classified as'}{' '}
+                  <span className={tone?.text ?? 'text-fg'}>{isHarmfulBriefing ? harmful.label : displayLabel(result.classification)}</span>
                   {result.subtype && ` · ${result.subtype}`}
                 </p>
                 <p className="mt-1 text-sm text-fg-muted">{guidance.summary}</p>
@@ -173,7 +183,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
 
           <div className="flex flex-col gap-4">
             <RuleCard title="Do" items={guidance.do} tone="do" />
-            <RuleCard title="Don’t" items={guidance.dont} tone="dont" />
+            {guidance.dont.length > 0 && <RuleCard title="Don’t" items={guidance.dont} tone="dont" />}
           </div>
         </div>
       </Card>
