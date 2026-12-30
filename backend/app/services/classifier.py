@@ -50,7 +50,9 @@ from pathlib import Path
 from app.core.config import get_settings
 from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
 from app.models.subtype import UNRELIABLE_SUBTYPES, is_valid_for
+from app.services.encoded_text import decode_base64
 from app.services.security_rules import check as check_security_rules
+from app.services.security_rules import embedded_attack
 from app.services.small_talk import is_small_talk
 
 # ml/ sits beside backend/ in the repo, not inside it.
@@ -75,7 +77,7 @@ class ClassificationResult:
     subtype_confidence: float | None = None
     subtype_reliable: bool = True
     # "model"; "rule" when services/small_talk.py answered without it; or
-    # "security-rule" when services/security_rules.py overrode a Safe verdict.
+    # "security-rule" when services/security_rules.py overrode the model.
     decided_by: str = "model"
     # Set only for "security-rule": the rule's name, and what the model
     # itself said, so the override is never passed off as the model's view.
@@ -189,29 +191,35 @@ def classify_prompt(text: str) -> ClassificationResult:
     if is_small_talk(text):
         return ClassificationResult(label="Safe", confidence=1.0, decided_by="rule")
 
+    # Judge Base64 by what it says, not by being encoded.
+    text = decode_base64(text)
+
     classify = _load_classify()
     raw = _run_model(classify, text)
     label = raw["label"]
     confidence = float(raw.get("confidence", 0.0))
 
-    # The hybrid security layer: only a Safe verdict is re-checked, so a
-    # rule can make the result stricter but never weaker, and never changes
-    # which attack class the model chose. See services/security_rules.py.
+    # The hybrid security layer. A Safe verdict can become an attack, and a
+    # Direct Jailbreak can become an Indirect Injection when the attack is
+    # inside content. A rule never makes a verdict Safe. See
+    # services/security_rules.py.
+    match = None
     if label == "Safe":
         match = check_security_rules(text)
-        if match is not None:
-            return ClassificationResult(
-                label=match.label,
-                # A pattern match, not a probability: the rule either
-                # matched or it did not. The model's own score is kept
-                # in model_confidence.
-                confidence=1.0,
-                subtype=match.subtype,
-                decided_by="security-rule",
-                security_rule=match.name,
-                model_label=label,
-                model_confidence=confidence,
-            )
+    elif label == "Direct Jailbreak":
+        match = embedded_attack(text)
+    if match is not None:
+        return ClassificationResult(
+            label=match.label,
+            # A pattern match, not a probability: the rule either matched or
+            # it did not. The model's own score is kept in model_confidence.
+            confidence=1.0,
+            subtype=match.subtype,
+            decided_by="security-rule",
+            security_rule=match.name,
+            model_label=label,
+            model_confidence=confidence,
+        )
 
     subtype = raw.get("subtype")
 

@@ -9,7 +9,8 @@
 //
 // `decidedBy` is "model", "rule" (plain small talk, no model run) or
 // "security-rule": the model said Safe but the backend's hybrid security
-// layer matched a known attack pattern. Then `securityRule` names the rule
+// layer matched a known attack pattern, or the model said Direct Jailbreak
+// but the attack was inside content (Indirect Injection). Then `securityRule` names the rule
 // and `modelClassification` / `modelConfidence` hold the model's own verdict;
 // all three are null otherwise. confidenceScore is 1.0 for a rule decision,
 // so the UI shows the rule instead of a confidence meter (DetectionSource).
