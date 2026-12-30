@@ -11,7 +11,7 @@ const FEATURES = [
   {
     icon: ScanIcon,
     title: 'Real-time detection',
-    text: 'Classifies prompts as Safe, Direct Jailbreak or Indirect Injection.',
+    text: 'Flags Direct Jailbreak and Indirect Injection attempts in your prompts.',
   },
   {
     icon: SparklesIcon,

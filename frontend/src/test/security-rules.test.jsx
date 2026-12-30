@@ -44,7 +44,7 @@ describe('Security rule verdicts', () => {
     expect(within(result).getByRole('heading', { level: 3, name: 'Indirect Injection' })).toBeInTheDocument()
     const note = within(result).getByRole('note', { name: /detected by security rule/i })
     expect(note).toHaveTextContent('Instruction hidden in an HTML or code comment')
-    expect(note).toHaveTextContent('The detection model alone said Safe (65% confidence)')
+    expect(note).toHaveTextContent('The detection model alone said No Injection Detected (65% confidence)')
     expect(within(result).queryByRole('meter', { name: /classification confidence/i })).not.toBeInTheDocument()
   })
 

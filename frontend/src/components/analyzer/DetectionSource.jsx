@@ -1,4 +1,5 @@
 import ConfidenceMeter from './ConfidenceMeter.jsx'
+import { displayLabel } from '../../config/detection.js'
 import { toConfidencePercent } from '../../utils/confidence.js'
 import { ShieldIcon } from '../icons.jsx'
 
@@ -21,7 +22,7 @@ function DetectionSource({ result, variant }) {
         <p className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Detected by security rule</p>
         <p className="mt-0.5 font-medium text-fg">{result.securityRule}</p>
         <p className="mt-1 text-xs text-fg-muted">
-          The detection model alone said {result.modelClassification ?? 'Safe'}
+          The detection model alone said {displayLabel(result.modelClassification ?? 'Safe')}
           {modelPercent !== null ? ` (${modelPercent}% confidence)` : ''}. A security rule recognised a known attack
           pattern the model missed, so the stricter verdict is shown.
         </p>

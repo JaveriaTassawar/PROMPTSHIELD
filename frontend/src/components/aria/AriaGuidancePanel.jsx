@@ -1,7 +1,7 @@
 import AriaAvatar from './AriaAvatar.jsx'
 import Card from '../Card.jsx'
 import { CheckIcon, InfoIcon, ShieldIcon, XIcon } from '../icons.jsx'
-import { findDetectionClass } from '../../config/detection.js'
+import { displayLabel, findDetectionClass } from '../../config/detection.js'
 
 // Aria's guidance (Task 81): Aria as a floating character with a speech bubble,
 // followed by a separate security briefing. Presentation only: it renders a
@@ -11,7 +11,7 @@ import { findDetectionClass } from '../../config/detection.js'
 // intro is fixed UI copy per class — not generated, and adds nothing about
 // the prompt itself.
 const INTRO = {
-  Safe: 'This prompt was classified Safe. Here’s what that result covers, and how to keep your prompts safe.',
+  Safe: 'I didn’t detect an injection in this prompt. Here’s what that result covers, and how to keep your prompts safe.',
   'Direct Jailbreak': 'I’ll help you understand this attack and what to do next.',
   'Indirect Injection': 'I’ll help you understand this injection attack and how to defend against it.',
 }
@@ -125,7 +125,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
           {/* Both sources explain the attack class, never the prompt itself. */}
           <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
             <InfoIcon className="h-3.5 w-3.5 shrink-0" />
-            {guidance.source === 'backend' ? 'Guidance' : 'General guidance'} · {guidance.scope} · Not generated from your prompt
+            {guidance.source === 'backend' ? 'Guidance' : 'General guidance'} · {displayLabel(guidance.scope)} · Not generated from your prompt
           </p>
         </div>
 
@@ -134,7 +134,7 @@ function AriaGuidancePanel({ guidance, result, headingRef, isStale }) {
             <ol className="flex flex-col">
               <GuideStep number="01" title="What happened">
                 <p className="text-sm font-medium text-fg">
-                  Classified as <span className={tone?.text ?? 'text-fg'}>{result.classification}</span>
+                  Classified as <span className={tone?.text ?? 'text-fg'}>{displayLabel(result.classification)}</span>
                   {result.subtype && ` · ${result.subtype}`}
                 </p>
                 <p className="mt-1 text-sm text-fg-muted">{guidance.summary}</p>

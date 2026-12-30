@@ -94,14 +94,21 @@ def _utc_iso(value: datetime | None) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _shown(label: str) -> str:
+    """The class as the website words it (displayLabel in the frontend's
+    config/detection.js). The database and the API keep "Safe"."""
+    return "No Injection Detected" if label == "Safe" else label
+
+
 def _model_verdict(analysis: AnalysisResult | None) -> str:
     """What the model said when a security rule overrode it, e.g.
-    "Safe (0.9750)"; empty when the model's verdict is the one reported."""
+    "No Injection Detected (0.9750)"; empty when the model's verdict is the
+    one reported."""
     if analysis is None or analysis.model_prompt_type is None:
         return ""
     if analysis.model_confidence is None:
-        return analysis.model_prompt_type
-    return f"{analysis.model_prompt_type} ({analysis.model_confidence:.4f})"
+        return _shown(analysis.model_prompt_type)
+    return f"{_shown(analysis.model_prompt_type)} ({analysis.model_confidence:.4f})"
 
 
 def _row(prompt: Prompt) -> list:
@@ -110,7 +117,7 @@ def _row(prompt: Prompt) -> list:
         prompt.prompt_id,
         _utc_iso(prompt.submission_time),
         prompt.status,
-        analysis.prompt_type if analysis else "",
+        _shown(analysis.prompt_type) if analysis else "",
         analysis.subtype.subtype_name if analysis and analysis.subtype else "",
         analysis.severity_level if analysis else "",
         round(analysis.confidence_score, 4) if analysis and analysis.confidence_score is not None else "",

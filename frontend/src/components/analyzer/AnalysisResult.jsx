@@ -5,7 +5,7 @@ import DirectJailbreakResultDetails from './DirectJailbreakResultDetails.jsx'
 import IndirectInjectionResultDetails from './IndirectInjectionResultDetails.jsx'
 import SafeResultDetails from './SafeResultDetails.jsx'
 import { AlertTriangleIcon, LayersIcon, ShieldCheckIcon, ShieldIcon } from '../icons.jsx'
-import { findDetectionClass } from '../../config/detection.js'
+import { displayLabel, findDetectionClass } from '../../config/detection.js'
 
 // Result area of the Prompt Analyzer. Renders one of four states from the
 // request status. The success state is a shared summary (class, sub-type,
@@ -110,7 +110,7 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
               </span>
             )}
           </div>
-          <h3 className={`mt-1 text-2xl leading-tight font-bold tracking-tight sm:text-3xl ${verdict.text}`}>{detection.label}</h3>
+          <h3 className={`mt-1 text-2xl leading-tight font-bold tracking-tight sm:text-3xl ${verdict.text}`}>{displayLabel(detection.label)}</h3>
           <p className="mt-1.5 text-sm text-fg-muted">{detection.description}</p>
           {/* D-04: the API returns a severity for every result; show it. */}
           {result.severity && (
