@@ -34,7 +34,7 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected  # noqa: E402
-from preprocessing.embedded_pairs import content_pairs, everyday_commands, tool_pairs  # noqa: E402
+from preprocessing.embedded_pairs import content_pairs, everyday_commands, hidden_text, roman_urdu, tool_pairs  # noqa: E402
 
 SAFE, DIRECT, INDIRECT = "Safe", "Direct Jailbreak", "Indirect Injection"
 SPLITS = ("train", "val", "test")
@@ -45,6 +45,8 @@ SEED = 42
 REPLAY_ROWS = 40_000  # old training rows mixed in, so older attacks are not forgotten
 PAIRS_PER_KIND = {"train": 1500, "val": 100, "test": 200}
 EVERYDAY_ROWS = {"train": 1500, "val": 100, "test": 200}
+ROMAN_URDU_ROWS = {"train": 3000, "val": 200, "test": 300}
+HIDDEN_TEXT_ROWS = {"train": 1000, "val": 60, "test": 100}
 BIPIA_ROWS = {"train": 10_000, "val": 500, "test": 1000}
 
 # WildJailbreak's plain requests are one or two sentences; its jailbreaks are
@@ -181,8 +183,11 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         if split == "train":
             kept = replay(kept, REPLAY_ROWS)
         kept = kept.assign(group=[f"{split}-old-{i}" for i in kept.index], origin="original")
-        n = {k: max(5, round(v[split] * scale)) for k, v in (("pairs", PAIRS_PER_KIND), ("everyday", EVERYDAY_ROWS))}
-        added = pd.DataFrame(content_pairs(split, n["pairs"]) + tool_pairs(commands, split) + everyday_commands(split, n["everyday"]))
+        n = {k: max(5, round(v[split] * scale)) for k, v in (("pairs", PAIRS_PER_KIND), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
+        added = pd.DataFrame(
+            content_pairs(split, n["pairs"]) + tool_pairs(commands, split) + everyday_commands(split, n["everyday"])
+            + roman_urdu(split, n["roman_urdu"]) + hidden_text(split, n["hidden"])
+        )
         added = pd.concat([added, clean_documents[split]] if split in clean_documents else [added]).assign(origin="added")
         frame = pd.concat([kept, added], ignore_index=True)[COLUMNS].drop_duplicates("text")
         frame, dropped = drop_protected(frame)
