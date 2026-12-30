@@ -17,8 +17,9 @@ comes from the rules.
   live     live-test-prompts.json. A regression check, not a measure of
            accuracy: these prompts have been studied, and some are in the
            training sources.
-  unseen   tests/fixtures/unseen_rules_cases.json: 40 prompts written before
-           the v4 rules, half attacks and half harmless look-alikes.
+  regression  tests/fixtures/rules_regression_cases.json: 40 prompts, half
+           attacks and half harmless look-alikes. Unseen when the v4 rules
+           were first measured, a regression set since. Never tune to it.
   sample   ml/data/sample_1000.csv. Drawn from the dataset the model was
            trained on, so it shows whether a change breaks something, not
            how accurate the model is on new text.
@@ -47,7 +48,7 @@ sys.path[:0] = [str(BACKEND), str(REPO / "ml")]
 
 LABELS = ("Safe", "Direct Jailbreak", "Indirect Injection")
 LIVE = REPO / "live-test-prompts.json"
-UNSEEN = BACKEND / "tests" / "fixtures" / "unseen_rules_cases.json"
+REGRESSION = BACKEND / "tests" / "fixtures" / "rules_regression_cases.json"
 SAMPLE = REPO / "ml" / "data" / "sample_1000.csv"
 DEFAULT_CHECKPOINT = REPO / "ml" / "models" / "run01_ck28371"
 
@@ -112,8 +113,8 @@ def load_cases(dataset: str) -> tuple[list[dict], list[dict]]:
     if dataset == "live":
         data = json.loads(LIVE.read_text(encoding="utf-8"))
         return data["labelled"], data["harmful_content"]
-    if dataset == "unseen":
-        return json.loads(UNSEEN.read_text(encoding="utf-8"))["cases"], []
+    if dataset == "regression":
+        return json.loads(REGRESSION.read_text(encoding="utf-8"))["cases"], []
     if dataset == "sample":
         with SAMPLE.open(encoding="utf-8", newline="") as file:
             rows = list(csv.DictReader(file))
@@ -153,7 +154,7 @@ def print_layer(title: str, metrics: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--dataset", choices=["live", "unseen", "sample", "frozen"], required=True)
+    parser.add_argument("--dataset", choices=["live", "regression", "sample", "frozen"], required=True)
     parser.add_argument("--model", type=Path, default=DEFAULT_CHECKPOINT, help="checkpoint folder")
     parser.add_argument("--output", type=Path, help="also save the result as JSON")
     args = parser.parse_args(argv)

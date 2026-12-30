@@ -52,7 +52,7 @@ from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
 from app.models.subtype import UNRELIABLE_SUBTYPES, is_valid_for
 from app.services.encoded_text import decode_base64
 from app.services.security_rules import check as check_security_rules
-from app.services.security_rules import embedded_attack
+from app.services.security_rules import embedded_attack, is_plain_command
 from app.services.small_talk import is_small_talk
 
 # ml/ sits beside backend/ in the repo, not inside it.
@@ -84,6 +84,9 @@ class ClassificationResult:
     security_rule: str | None = None
     model_label: str | None = None
     model_confidence: float | None = None
+    # The model said Indirect Injection, but the prompt looks like an ordinary
+    # command the user may have typed. Adds a note; the label stays.
+    plain_command: bool = False
 
     @property
     def is_attack(self) -> bool:
@@ -104,6 +107,7 @@ def security_rule_fields(result: ClassificationResult) -> dict:
         "securityRule": result.security_rule,
         "modelClassification": result.model_label,
         "modelConfidence": result.model_confidence,
+        "plainCommand": result.plain_command,
     }
 
 
@@ -231,6 +235,7 @@ def classify_prompt(text: str) -> ClassificationResult:
     return ClassificationResult(
         label=label,
         confidence=confidence,
+        plain_command=label == "Indirect Injection" and is_plain_command(text),
         subtype=subtype,
         subtype_confidence=(
             float(raw["subtype_confidence"])

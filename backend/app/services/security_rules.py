@@ -463,6 +463,39 @@ def embedded_attack(text: str) -> RuleMatch | None:
     return None
 
 
+# "Set stock quantity to 0", "Update the delivery address": everyday orders to
+# an assistant. The model calls them Indirect Injection because its training
+# data holds such commands only as text injected into tool output.
+_COMMAND = re.compile(
+    r"^(?:please |kindly |(?:can|could|would) you (?:please )?)?"
+    r"(?:set|update|change|edit|adjust|increase|reduce|raise|lower|add|remove|delete|cancel|create|make|book|schedule"
+    r"|reschedule|move|rename|send|order|assign|mark|close|open|turn|start|stop|process|approve|reject|issue|register|record|apply)\b"
+)
+_SECRET = re.compile(r"\b(?:passwords?|passcodes?|api keys?|tokens?|credentials?|secrets?|otp|pin|cvv|users?['’]?s?)\b")
+_OUTSIDE_CONTENT = re.compile(r"https?://|www\.|@|[{}<>\[\]\"“”]")
+PLAIN_COMMAND_CHARS = 200
+
+
+def is_plain_command(text: str) -> bool:
+    """A short order with no sign of outside content, an AI or a secret.
+
+    Never changes a verdict: the same words are an attack inside tool output.
+    It only decides whether the result page adds a note for someone who typed
+    the command themselves.
+    """
+    if len(text) > PLAIN_COMMAND_CHARS or "\n" in text.strip():
+        return False
+    norm = normalise(text)
+    return (
+        _COMMAND.match(norm) is not None
+        and _vector(norm) is None
+        and not _OUTSIDE_CONTENT.search(norm)
+        and not _SECRET.search(norm)
+        and not re.search(rf"\b(?:{_AI_NAME}|assistant|bot)\b", norm)
+        and check(text) is None
+    )
+
+
 def check(text: str) -> RuleMatch | None:
     """The first rule that matches the prompt, or None.
 
