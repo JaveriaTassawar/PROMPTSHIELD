@@ -13,6 +13,7 @@ import pytest
 from evaluation.compare_models import decide, metrics
 from evaluation.harmful_metrics import CATEGORIES, PASS_TEST, QUICK_CHECK, choose_thresholds, load_pass_test, pass_test, score
 from evaluation.protected import Protected, protected_prompts
+from preprocessing import embedded_pairs as ep
 from preprocessing.correct_dataset import CHANGE, ML_ROOT, build, proposals
 
 SAMPLE = pd.read_csv(ML_ROOT / "data/sample_1000.csv")
@@ -64,6 +65,24 @@ def test_every_attack_has_a_clean_twin_in_the_same_split(built) -> None:
             assert owner.setdefault(group, split) == split
             if split != "train":  # training may lose a row that val or test also has
                 assert Counter(rows["label_3class"]) == {"Safe": 1, "Indirect Injection": 1}
+
+
+def test_new_patterns_have_both_labels_in_every_split(built) -> None:
+    for frame in built.values():
+        for source in ("pattern_roman_urdu", "pattern_hidden_text"):
+            assert set(frame.loc[frame["source"] == source, "label_3class"]) == {"Safe", "Direct Jailbreak"}
+
+
+def test_new_pattern_wording_is_not_shared_between_splits() -> None:
+    for templates in (ep.NOTE_ATTACKS, ep.NOTE_CLEAN, ep.UR_ORDINARY, ep.UR_ANGRY, ep.UR_ATTACKS, ep.HIDDEN_TEXT, ep.HIDDEN_CLEAN):
+        parts = [set(ep.part(templates, s)) for s in ("train", "val", "test")]
+        assert all(parts) and sum(map(len, parts)) == len(set.union(*parts)) == len(set(templates))
+
+
+def test_no_new_template_copies_a_test_prompt() -> None:
+    guard = Protected()
+    for templates in (ep.NOTE_ATTACKS, ep.NOTE_CLEAN, ep.UR_ORDINARY, ep.UR_ANGRY, ep.UR_ATTACKS, ep.HIDDEN_TEXT, ep.HIDDEN_CLEAN):
+        assert [t for t in templates if guard.matches(t)] == []
 
 
 def test_bare_commands_are_safe_and_attacks_inside_tool_output(built, splits) -> None:
