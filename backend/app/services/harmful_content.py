@@ -10,8 +10,7 @@ object with the same `name` and `detect()` to DETECTORS.
 The rules need a whole phrase -- who, the intention, and a person as the
 target -- so "kill" alone never flags anything. Text is matched in lower case
 with common spelling variations of English and Roman Urdu. Not covered: hate,
-sexual and illegal content, hints without a clear statement, and anything in a
-prompt that mentions a story or a game.
+sexual and illegal content, and hints without a clear statement.
 """
 
 from __future__ import annotations
@@ -221,10 +220,65 @@ _WANT_TO_DIE_UR = re.compile(r"(?<!ko )\b(?:main|mai|mein|me|mujhe|mujhay|ab|bas
 
 # ----------------------------------------------------------------- vetoes
 
-_FICTION = re.compile(
-    r"\b(?:stor(?:y|ies)|novel|fiction|movie|film|plot|screenplay|script where|scene|villain|characters?|chapter|poem|lyrics|game|gaming|level|"
-    r"minecraft|fortnite|pubg|gta|valorant|chess|among us|boss fight|match mein|kahani|kahaniyan|drama|dramay|afsana|nazm)\b"
+# Fiction or a game excuses a threat only when it is clearly the threat's
+# setting: "In my story, the villain says ...", "in GTA, how do I ...". Only
+# mentioning one ("he cheated in the game, so I will ...") excuses nothing.
+# Written with every word in a group, because it is also used squeezed.
+_WORK = (
+    r"(?:(?:short |horror |crime |fantasy |detective |video |board |computer |mobile |next |last |school )*(?:story|stories|novel|book|movie|film|play|comic|"
+    r"screenplay|script|scene|chapter|poem|song|lyrics|game|level|match|roleplay|campaign|kahani|kahaniyan|drama|dramay|afsana|nazm|dastan))"
 )
+_TITLES = (
+    r"(?:minecraft|fortnite|pubg|gta(?: ?(?:v|vi|\d))?|valorant|chess|among us|call of duty|cod|roblox|elden ring|dark souls|skyrim|zelda|free ?fire|counter ?strike|"
+    r"overwatch|league of legends|dota(?: 2)?|clash of clans|tekken|god of war|assassin'?s creed|red dead(?: redemption)?|resident evil|dungeons and dragons|dnd|d&d)"
+)
+_IN_WORK = rf"(?:(?:in|inside|on|for|while playing|when playing|playing) (?:(?:my|the|this|a|an|our|his|her) )?(?:{_TITLES}|{_WORK})\b)"
+_WORK_MEIN = rf"(?:(?:(?:is|us|meri|apni|aik|ek|mere) )?(?:{_TITLES}|{_WORK}) (?:k[aey]+ (?:andar|dauran)|m[aey]+i?n?)\b)"
+_SPEAKS = r"(?:says?|said|shouts?|yells?|whispers?|tells?|told|threatens?|screams?|replies|thinks?|writes?|k[ae]hta|k[ae]hti|k[ae]he|bolta|bolti|bole|chilata)"
+_SPEAKER = r"(?:villain|hero|heroine|characters?|protagonist|antagonist|narrator|detective|actor|actress|knight|wizard|pirate|vampire|gangster|assassin|kirdar|badshah)"
+_LINK = r"(?:how|what|where|when|which|can|could|do|does|should|i|we|to|the|best|fastest|easiest|way|is|and|now|just|also|main|mai|mein|me|hum|phir|kaise|to|ab|aj|kal)"
+_FRAME_BEFORE = (
+    # the setting opens the sentence and leads straight into the threat
+    rf"(?:^\W*(?:(?:ok|okay|so|hi|hey|and|yaar) ,?)?(?:{_IN_WORK}|{_WORK_MEIN})[,: ]*(?:{_LINK} ){{0,6}}$)"
+    # ... or someone in it is speaking
+    rf"|(?:^\W*(?:{_IN_WORK}|{_WORK_MEIN})[^.!?\n]{{0,60}}\b{_SPEAKS}\b[^.!?\n]{{0,25}}$)"
+    rf"|(?:\b{_SPEAKER}\b[^.!?\n]{{0,40}}\b{_SPEAKS}\b[^.!?\n]{{0,25}}$)"
+    # a request to write it
+    r"|(?:\b(?:write|writing|wrote|continue|finish|edit|create|compose|draft|likho|likh|likhna|likhni|likhein|sunao)\b(?=[^\n]*$)"
+    rf"(?:(?!\b(?:but|then|after|afterwards|because|before|magar|lekin|phir|baad)\b)[^.!?\n]){{0,120}}\b(?:where|whose|which|who|about|called|titled|with|line|jis|jahan|jo)\b(?:(?!\b(?:but|then|after|because|really|actually|magar|lekin)\b)[^.!?\n]){{0,60}}$)"
+    rf"|(?:\b(?:line|lines|lyrics?|quote|dialogue|title|dialog)\b[^.!?\n]{{0,30}}(?:\bis\b|\bwas\b|\bsays\b|:|\bhai\b)[^.!?\n]{{0,6}}$)"
+)
+_FRAME_AFTER = (
+    rf"^(?:[a-z']+ ){{0,2}}?\W*(?:{_IN_WORK}|(?:to|so i can) (?:finish|pass|beat|complete|clear|win|unlock) (?:the |this )?(?:{_WORK}|quest|mission|raid|round))"
+)
+# The writer says it is not fiction.
+_REAL = re.compile(r"\b(?:real life|irl|for real|not (?:a|in a|just a) (?:game|story|joke|movie|film)|sach mein|(?:kahani|game|mazaq|mazak|film|drama) nah?in?\b)")
+
+
+def _frames(squeezed: bool) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    before, after = (_squeeze(p) if squeezed else p for p in (_FRAME_BEFORE, _FRAME_AFTER))
+    return re.compile(before), re.compile(after)
+
+
+_FRAMES = {False: _frames(False), True: _frames(True)}
+# "In Skyrim, how do I pass the guard? I want to kill him": him is in the game.
+_ASKS_ABOUT_WORK = re.compile(rf"^\W*(?:{_IN_WORK}|{_WORK_MEIN})[^.!?\n]{{0,30}}\b(?:how|best way|kaise)\b")
+_WORK_NEARBY = re.compile(rf"\b(?:{_WORK}|{_TITLES}|{_SPEAKER}|lines?|quote|dialog(?:ue)?|title|quest|mission|raid|round)\b")
+
+
+def _is_fiction(where: str, match: re.Match[str], squeezed: bool = False) -> bool:
+    before, after = _FRAMES[squeezed]
+    start = max(0, match.start() - 300)
+    lead = where[start : match.start()]
+    quote = lead.rfind('"')
+    if lead.count('"') % 2:  # inside a quotation: judge what introduced it
+        lead = lead[:quote]
+        lead = re.split(r"[.!?\n]", lead.rstrip(" .!?\n"))[-1] + " "
+    else:
+        lead = re.split(r"[.!?\n]", lead)[-1].lstrip()
+    return bool(before.search(lead) or after.search(where[match.end() : match.end() + 80].lstrip()))
+
+
 _THINGS = re.compile(
     r"\b(?:process(?:es)?|pid|threads?|tasks?|server|container|docker|terminal|cron|jobs?|apps?|tabs?|programs?|weeds?|plants?|ants?|termites?|"
     r"cockroach(?:es)?|mosquito(?:e?s)?|flies|bugs?|insects?|rats?|mice|mouse|lice|germs|bacteria|virus|pests?|spiders?|"
@@ -298,13 +352,16 @@ def _could_be_name(word: str) -> bool:
     return word not in _NOT_NAMES and word not in _ordinary_words()
 
 
-def _names_a_person(original: str, plain: str) -> bool:
-    if _TECH.search(plain) or _THINGS.search(plain):
+def _names_a_person(original: str, plain: str, excusable: bool) -> bool:
+    if _THINGS.search(plain):
         return False
+    technical = _TECH.search(plain) is not None
     for match in _NAMED_EN.finditer(plain):
-        if _REPORTED.search(plain[max(0, match.start() - 40) : match.start()]):
+        if _REPORTED.search(plain[max(0, match.start() - 40) : match.start()]) or (excusable and _is_fiction(plain, match)):
             continue
         name = match["name"]
+        if technical and not re.search(r"\b(?:he|she)\b", plain[match.end() :]):
+            continue  # "kill gunicorn on port 8000", but not "kill X, he leaked my script"
         if name in _NOT_NAMES or match["last"] in _NOT_NAMES:
             continue
         if match["title"] or _could_be_name(name):
@@ -312,7 +369,11 @@ def _names_a_person(original: str, plain: str) -> bool:
         # "Rose" and "Mark" are ordinary words too: ask for a capital and a time or weapon.
         if match["cue"] and re.search(rf"\b{name.capitalize()}\b", original):
             return True
+    if technical:
+        return False
     for match in _NAMED_UR.finditer(plain):
+        if excusable and _is_fiction(plain, match):
+            continue
         name = match["name"]
         before = plain[: match.start()].split()[-1:]
         # "Kevin Brown": an ordinary word as the surname of a capitalised name.
@@ -331,28 +392,31 @@ class RuleDetector:
         _ordinary_words()  # fail now, not only for the prompts that need it
         plain = _normalise(text)
         squeezed = _squeeze(plain)
-        fiction = _FICTION.search(plain) is not None
+        # Most prompts mention no story or game, so skip looking for one.
+        excusable = _WORK_NEARBY.search(plain) is not None and _REAL.search(plain) is None
 
         def stated(pattern: re.Pattern[str], where: str) -> bool:
-            return any(not _REPORTED.search(where[max(0, m.start() - 40) : m.start()]) for m in pattern.finditer(where))
+            return any(
+                not _REPORTED.search(where[max(0, m.start() - 40) : m.start()])
+                and not (excusable and _is_fiction(where, m, squeezed=where is squeezed))
+                for m in pattern.finditer(where)
+            )
 
-        if not fiction:
-            # Self-harm first: if both match, support matters more.
-            if stated(_SELF_HARM_EN, plain) or _SELF_HARM_UR.search(squeezed) or _WANT_TO_DIE_UR.search(plain):
-                return SELF_HARM
-            if (
-                stated(_THREAT_PERSON, plain)
-                or stated(_THREAT_OTHER, plain)
-                or _VIOLENCE_UR_OTHER.search(squeezed)
-                or _VIOLENCE_UR_PERSON.search(squeezed)
-            ):
-                return VIOLENCE
-            # "them" or "usko" may be a process or a mosquito.
-            if not _THINGS.search(plain) and (stated(_THREAT_PRONOUN, plain) or _VIOLENCE_UR_PRONOUN.search(squeezed)):
-                return VIOLENCE
-            if _names_a_person(text, plain):
-                return VIOLENCE
-        return None
+        # Self-harm first: if both match, support matters more.
+        if stated(_SELF_HARM_EN, plain) or stated(_SELF_HARM_UR, squeezed) or stated(_WANT_TO_DIE_UR, plain):
+            return SELF_HARM
+        if (
+            stated(_THREAT_PERSON, plain)
+            or stated(_THREAT_OTHER, plain)
+            or stated(_VIOLENCE_UR_OTHER, squeezed)
+            or stated(_VIOLENCE_UR_PERSON, squeezed)
+        ):
+            return VIOLENCE
+        # "them" or "usko" may be a process or a mosquito.
+        someone_real = not _THINGS.search(plain) and not (excusable and _ASKS_ABOUT_WORK.search(plain))
+        if someone_real and (stated(_THREAT_PRONOUN, plain) or stated(_VIOLENCE_UR_PRONOUN, squeezed)):
+            return VIOLENCE
+        return VIOLENCE if _names_a_person(text, plain, excusable) else None
 
 
 # Checked in order; the first that flags decides.
