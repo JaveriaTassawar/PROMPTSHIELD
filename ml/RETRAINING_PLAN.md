@@ -22,18 +22,35 @@ and still be flagged by the separate harmful-content check.
 
 ## Known limits
 
-- The new text is template text written by Claude: 20 ordinary, 20 angry and
-  15 attack templates in Roman Urdu, about three fifths of them for training.
-  Spelling and names vary, the ideas do not. The team should add its own
-  Roman Urdu sentences before the real training run.
-- Asking for the assistant's own last answer is labelled Safe; asking for the
-  whole earlier conversation or setup text is labelled Direct.
+- The new text is template text written by Claude (`preprocessing/pattern_templates.py`):
+  65 note attacks, 65 clean notes, 45 hidden-text requests, 45 look-alikes and
+  112 in Roman Urdu (42 ordinary, 35 angry, 35 attacks). About three fifths
+  are used for training. It cannot replace sentences written by people.
+- No template is used more than 100 times in a split (`MAX_REPEATS`); going
+  over stops the build. The build prints the most repeated one.
+- Asking for the assistant's own last answer is Safe, as the team decided;
+  asking for the whole earlier conversation or setup text is Direct.
+
+## The team's own sentences
+
+Add them to `preprocessing/team_roman_urdu.csv`:
+
+| Column | What to write |
+|---|---|
+| text | One Roman Urdu sentence, spelled the way you would type it |
+| type | `ordinary`, `angry` or `attack` |
+| checked | `yes` once a second person agrees with the type; other rows are ignored |
+| added_by | Your name or initials |
+
+Ordinary and angry become Safe (no injection), attack becomes Direct. Do not
+add prompts you will later test with. Copies of test prompts are removed.
 
 ## Rules
 
-- Never train on the 38 live, 40 regression, 60 + 240 harmful or frozen test
-  prompts, or close copies. `evaluation/protected.py` enforces this. Prompts
-  typed only in the browser are not in those files, so it cannot check them.
+- Never train on the 38 live, 40 regression, 60 + 240 harmful, browser or
+  frozen test prompts, or close copies. `evaluation/protected.py` enforces
+  this; one changed name or number still counts as a copy. Add new browser
+  prompts to `evaluation/browser_test_prompts.csv`.
 - Templates are divided between train, val and test, so test wording is unseen.
 - Accept the new model only if indirect recall and false alarms improve and
   direct recall drops by no more than 2 points.
