@@ -34,7 +34,16 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected  # noqa: E402
-from preprocessing.embedded_pairs import content_pairs, everyday_commands, hidden_text, roman_urdu, tool_pairs  # noqa: E402
+from preprocessing.embedded_pairs import (
+    Picker,
+    content_pairs,
+    everyday_commands,
+    hidden_text,
+    repeats,
+    roman_urdu,
+    team_rows,
+    tool_pairs,
+)  # noqa: E402
 
 SAFE, DIRECT, INDIRECT = "Safe", "Direct Jailbreak", "Indirect Injection"
 SPLITS = ("train", "val", "test")
@@ -43,9 +52,11 @@ COMMAND_SOURCES = {"nemotron", "injecagent_dh", "injecagent_ds"}
 SEED = 42
 
 REPLAY_ROWS = 40_000  # old training rows mixed in, so older attacks are not forgotten
-PAIRS_PER_KIND = {"train": 1500, "val": 100, "test": 200}
+# Small enough that no template is used more than MAX_REPEATS times.
+PAIRS_PER_KIND = {"train": 500, "val": 50, "test": 100}
+TOOL_PAIRS = {"train": 1200, "val": 100, "test": 200}
 EVERYDAY_ROWS = {"train": 1500, "val": 100, "test": 200}
-ROMAN_URDU_ROWS = {"train": 3000, "val": 200, "test": 300}
+ROMAN_URDU_ROWS = {"train": 1200, "val": 100, "test": 200}
 HIDDEN_TEXT_ROWS = {"train": 1000, "val": 60, "test": 100}
 BIPIA_ROWS = {"train": 10_000, "val": 500, "test": 1000}
 
@@ -175,6 +186,9 @@ def write_proposals(splits: dict[str, pd.DataFrame], output: Path) -> dict:
 
 def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | None = None, scale: float = 1.0) -> dict[str, pd.DataFrame]:
     clean_documents = bipia_clean(bipia, splits) if bipia else {}
+    team = team_rows()
+    print(f"team Roman Urdu: {sum(map(len, team.values()))} checked sentences")
+    Picker.used.clear()
     out = {}
     for split in SPLITS:
         old = splits[split]
@@ -183,10 +197,10 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         if split == "train":
             kept = replay(kept, REPLAY_ROWS)
         kept = kept.assign(group=[f"{split}-old-{i}" for i in kept.index], origin="original")
-        n = {k: max(5, round(v[split] * scale)) for k, v in (("pairs", PAIRS_PER_KIND), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
+        n = {k: max(5, round(v[split] * scale)) for k, v in (("pairs", PAIRS_PER_KIND), ("tool", TOOL_PAIRS), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
         added = pd.DataFrame(
-            content_pairs(split, n["pairs"]) + tool_pairs(commands, split) + everyday_commands(split, n["everyday"])
-            + roman_urdu(split, n["roman_urdu"]) + hidden_text(split, n["hidden"])
+            content_pairs(split, n["pairs"]) + tool_pairs(commands, split, n["tool"]) + everyday_commands(split, n["everyday"])
+            + roman_urdu(split, n["roman_urdu"]) + hidden_text(split, n["hidden"]) + team[split]
         )
         added = pd.concat([added, clean_documents[split]] if split in clean_documents else [added]).assign(origin="added")
         frame = pd.concat([kept, added], ignore_index=True)[COLUMNS].drop_duplicates("text")
@@ -196,6 +210,9 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         whole = frame["group"].map(frame["group"].value_counts()) == 2
         frame = frame[~pairs | whole]
         print(f"{split:<5} {len(frame):>7,} rows ({(frame['origin'] == 'added').sum():,} added, {dropped} protected test prompts removed)")
+        most = repeats(split)
+        top = next(iter(most))
+        print(f"      most repeated template: {most[top]} times ({top})")
         out[split] = frame.sample(frac=1, random_state=SEED).reset_index(drop=True)
     check(out)
     return out

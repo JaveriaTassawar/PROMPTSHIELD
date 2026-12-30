@@ -35,7 +35,7 @@ def load_sets(data: Path) -> dict[str, tuple[list[str], list[str]]]:
         "test, corrected labels": pair(corrected),
         "  corrected: original rows only": pair(corrected[corrected["origin"] == "original"]),
         "  corrected: added rows only": pair(corrected[corrected["origin"] == "added"]),
-        "    new Roman Urdu (no injection, and attacks)": pair(corrected[corrected["source"] == "pattern_roman_urdu"]),
+        "    new Roman Urdu (no injection, and attacks)": pair(corrected[corrected["source"].isin(["pattern_roman_urdu", "team_roman_urdu"])]),
         "    requests for hidden or earlier text": pair(corrected[corrected["source"] == "pattern_hidden_text"]),
         "38 live prompts": ([c["text"] for c in live], [c["expected"] for c in live]),
         "40 regression prompts": ([c["text"] for c in regression], [c["expected"] for c in regression]),
