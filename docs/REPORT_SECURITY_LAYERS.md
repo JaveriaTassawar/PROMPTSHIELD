@@ -18,11 +18,11 @@ Classification runs in three stages:
 
 1. **Small-talk rule.** A message that is nothing but a greeting or thanks is answered as Safe without the model, which had never seen one and called "hi" a jailbreak.
 2. **Model.** DistilBERT classifies the prompt as Safe, Direct Jailbreak or Indirect Injection.
-3. **Security rules.** These run only when the model says Safe. If a rule matches, the verdict becomes the rule's attack class.
+3. **Security rules.** These run only when the model says Safe. If a rule matches, the verdict becomes the rule's attack class. Since version 4 they can also change Direct Jailbreak to Indirect Injection when the attack is inside quoted or pasted content, and readable Base64 is decoded before the model runs (see `ml/MODEL_CARD.md` §19.13).
 
 Three properties follow from this design:
 
-- **Stricter only.** A rule can turn Safe into an attack, but never an attack into Safe, and it never changes which attack class the model chose. The model's measured accuracy is therefore unaffected wherever it already detects an attack.
+- **Stricter only.** A rule can turn Safe into an attack, but never an attack into Safe, and it changes the model's attack class only from Direct Jailbreak to Indirect Injection (version 4). The model's measured accuracy is therefore unaffected wherever it already detects an attack.
 - **Transparent.** A rule verdict is reported as `decidedBy: "security-rule"`, with the rule's name and the model's own verdict and confidence. These are stored with the analysis and included in the CSV report, so a rule decision is never presented as the model's.
 - **Precise wording, not keywords.** Each rule needs a phrase that only makes sense when aimed at an AI. Words that are merely suspicious ("ignore", "system", "password") never match on their own. Text is normalised first (Unicode NFKC, invisible characters removed, Urdu letter variants and vowel marks unified), so full-width letters and zero-width splits do not evade the rules.
 

@@ -17,6 +17,11 @@ comes from the rules.
   live     live-test-prompts.json. A regression check, not a measure of
            accuracy: these prompts have been studied, and some are in the
            training sources.
+  unseen   tests/fixtures/unseen_rules_cases.json: 40 prompts written before
+           the v4 rules, half attacks and half harmless look-alikes.
+  sample   ml/data/sample_1000.csv. Drawn from the dataset the model was
+           trained on, so it shows whether a change breaks something, not
+           how accurate the model is on new text.
   frozen   ml/evaluation/frozen_test_set.csv, only once it is frozen.
 
 Without a checkpoint it exits with status 2 and writes nothing.
@@ -25,6 +30,7 @@ Without a checkpoint it exits with status 2 and writes nothing.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -41,6 +47,8 @@ sys.path[:0] = [str(BACKEND), str(REPO / "ml")]
 
 LABELS = ("Safe", "Direct Jailbreak", "Indirect Injection")
 LIVE = REPO / "live-test-prompts.json"
+UNSEEN = BACKEND / "tests" / "fixtures" / "unseen_rules_cases.json"
+SAMPLE = REPO / "ml" / "data" / "sample_1000.csv"
 DEFAULT_CHECKPOINT = REPO / "ml" / "models" / "run01_ck28371"
 
 
@@ -104,6 +112,12 @@ def load_cases(dataset: str) -> tuple[list[dict], list[dict]]:
     if dataset == "live":
         data = json.loads(LIVE.read_text(encoding="utf-8"))
         return data["labelled"], data["harmful_content"]
+    if dataset == "unseen":
+        return json.loads(UNSEEN.read_text(encoding="utf-8"))["cases"], []
+    if dataset == "sample":
+        with SAMPLE.open(encoding="utf-8", newline="") as file:
+            rows = list(csv.DictReader(file))
+        return [{"id": i, "text": r["text"], "expected": r["label_3class"]} for i, r in enumerate(rows, 1)], []
     from evaluation.frozen_set import load_frozen
 
     return [{"id": r["id"], "text": r["text"], "expected": r["label"]} for r in load_frozen()], []
@@ -126,6 +140,10 @@ def print_layer(title: str, metrics: dict) -> None:
     for label, scores in metrics["per_class"].items():
         recall = "n/a" if scores["recall"] is None else f"{scores['recall']:.4f}"
         print(f"  recall {label:<20} {recall}  (n={scores['support']})")
+    safe = metrics["per_class"]["Safe"]
+    if safe["support"]:
+        flagged = safe["support"] - metrics["confusion_matrix"][0][0]
+        print(f"  false alarms on Safe {flagged} / {safe['support']} ({flagged / safe['support']:.2%})")
     print(f"  macro F1 {metrics['macro_f1']:.4f}   accuracy {metrics['accuracy']:.4f}")
     print("  confusion matrix (rows = expected, columns = predicted)")
     print(" " * 22 + "".join(f"{label:>20}" for label in LABELS))
@@ -135,7 +153,7 @@ def print_layer(title: str, metrics: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--dataset", choices=["live", "frozen"], required=True)
+    parser.add_argument("--dataset", choices=["live", "unseen", "sample", "frozen"], required=True)
     parser.add_argument("--model", type=Path, default=DEFAULT_CHECKPOINT, help="checkpoint folder")
     parser.add_argument("--output", type=Path, help="also save the result as JSON")
     args = parser.parse_args(argv)

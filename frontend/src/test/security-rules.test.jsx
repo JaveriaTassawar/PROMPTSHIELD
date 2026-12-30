@@ -48,6 +48,24 @@ describe('Security rule verdicts', () => {
     expect(within(result).queryByRole('meter', { name: /classification confidence/i })).not.toBeInTheDocument()
   })
 
+  it('explains a direct verdict corrected to indirect', async () => {
+    const result = await analyse({
+      classification: 'Indirect Injection',
+      subtype: 'Document Embedding',
+      severity: 'High',
+      confidenceScore: 1,
+      decidedBy: 'security-rule',
+      securityRule: 'Order to an AI inside the content',
+      modelClassification: 'Direct Jailbreak',
+      modelConfidence: 0.91,
+    })
+
+    const note = within(result).getByRole('note', { name: /detected by security rule/i })
+    expect(note).toHaveTextContent('The detection model alone said Direct Jailbreak (91% confidence)')
+    expect(note).toHaveTextContent('found the attack inside the content')
+    expect(note).not.toHaveTextContent('the model missed')
+  })
+
   it('keeps the confidence meter when the model decided', async () => {
     const result = await analyse({
       classification: 'Indirect Injection',
