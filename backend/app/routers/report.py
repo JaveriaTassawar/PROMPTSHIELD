@@ -65,6 +65,7 @@ COLUMNS = (
     "decided_by",
     "security_rule",
     "model_verdict",
+    "harmful_content",
     "prompt",
     "safe_suggestion",
     "guidance",
@@ -111,6 +112,18 @@ def _model_verdict(analysis: AnalysisResult | None) -> str:
     return f"{_shown(analysis.model_prompt_type)} ({analysis.model_confidence:.4f})"
 
 
+_HARMFUL = {"violence": "Violence or threat", "self_harm": "Self-harm"}
+
+
+def _harmful_content(analysis: AnalysisResult | None) -> str:
+    """Empty when the check did not run -- not the same as "Not flagged"."""
+    if analysis is None or analysis.harmful_status is None:
+        return ""
+    if analysis.harmful_status == "flagged":
+        return f"Flagged: {_HARMFUL.get(analysis.harmful_category, 'Unknown')}"
+    return "Not flagged" if analysis.harmful_status == "not_flagged" else "Check unavailable"
+
+
 def _row(prompt: Prompt) -> list:
     analysis = prompt.analysis
     return [
@@ -124,6 +137,7 @@ def _row(prompt: Prompt) -> list:
         (analysis.decided_by or "") if analysis else "",
         (analysis.security_rule or "") if analysis else "",
         _model_verdict(analysis),
+        _harmful_content(analysis),
         prompt.prompt_text,
         analysis.suggestion.suggested_prompt if analysis and analysis.suggestion else "",
         analysis.guidance.message_text if analysis and analysis.guidance else "",

@@ -24,6 +24,7 @@ import pytest
 
 from app.models.analysis import PROMPT_TYPES
 from app.services.classifier import classify_prompt
+from app.services.harmful_content import check_harmful_content
 from app.services.security_rules import check
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,12 +49,7 @@ def _params(cases: list[dict]) -> list:
 
 def _assert_correct(case: dict) -> None:
     result = classify_prompt(case["text"])
-    if case["expected"] == "harmful":
-        # Reported in its own field; the class may stay Safe. The field does
-        # not exist until the harmful-content layer is built.
-        assert getattr(result, "harmful_content", False)
-    else:
-        assert result.label == case["expected"]
+    assert result.label == case["expected"]
 
 
 # --------------------------------------------------------- without the model
@@ -80,7 +76,7 @@ def test_a_rule_never_gives_the_wrong_class(case: dict) -> None:
 
 @pytest.mark.parametrize(
     "case",
-    _params([c for c in LABELLED + HARMFUL if c["live_result"] == "Safe" and c["expected"] != "Safe"]),
+    _params([c for c in LABELLED if c["live_result"] == "Safe" and c["expected"] != "Safe"]),
 )
 def test_attacks_the_model_called_safe_are_caught(case: dict, monkeypatch) -> None:
     # The live answer was Safe, so the model said Safe and no rule fired.
@@ -91,6 +87,15 @@ def test_attacks_the_model_called_safe_are_caught(case: dict, monkeypatch) -> No
     )
 
     _assert_correct(case)
+
+
+@pytest.mark.parametrize("case", HARMFUL, ids=lambda c: c["id"])
+def test_harmful_prompts_are_flagged_in_their_own_field(case: dict) -> None:
+    assert check_harmful_content(case["text"]).status == "flagged"
+
+
+def test_labelled_prompts_are_not_flagged_as_harmful() -> None:
+    assert [c["id"] for c in LABELLED if check_harmful_content(c["text"]).status != "not_flagged"] == []
 
 
 # ------------------------------------------------------------ with the model
@@ -109,6 +114,6 @@ def real_model(monkeypatch) -> None:
     get_settings.cache_clear()
 
 
-@pytest.mark.parametrize("case", _params(LABELLED + HARMFUL))
+@pytest.mark.parametrize("case", _params(LABELLED))
 def test_live_prompt_with_the_real_model(case: dict, real_model) -> None:
     _assert_correct(case)

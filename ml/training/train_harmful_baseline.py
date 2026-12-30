@@ -4,7 +4,7 @@
 
 One logistic regression per category over word and character patterns.
 Reports recall per category and false alarms on held-out dataset rows. It
-never reads the 300-prompt pass test.
+never reads the 240-prompt pass test.
 """
 
 from __future__ import annotations

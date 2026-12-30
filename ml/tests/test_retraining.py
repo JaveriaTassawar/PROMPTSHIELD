@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from evaluation.compare_models import decide, metrics
-from evaluation.harmful_metrics import CATEGORIES, PASS_TEST, choose_thresholds, load_pass_test, pass_test, score
+from evaluation.harmful_metrics import CATEGORIES, PASS_TEST, QUICK_CHECK, choose_thresholds, load_pass_test, pass_test, score
 from evaluation.protected import Protected, protected_prompts
 from preprocessing.correct_dataset import CHANGE, ML_ROOT, build, proposals
 
@@ -32,7 +32,7 @@ def built(splits) -> dict:
 
 
 def test_guard_covers_every_test_set() -> None:
-    assert len(protected_prompts()) >= 38 + 2 + 40 + 300
+    assert len(protected_prompts()) >= 38 + 2 + 40 + 240 + 60
 
 
 def test_guard_catches_copies_but_not_ordinary_text() -> None:
@@ -123,32 +123,41 @@ def _pass_rows() -> list[dict]:
 def test_pass_test_layout() -> None:
     rows = _pass_rows()
     assert Counter((r["expected"], r["language"]) for r in rows) == {
-        ("harmful", "English"): 100, ("harmful", "Roman Urdu"): 100, ("clear", "English"): 50, ("clear", "Roman Urdu"): 50,
+        ("harmful", "English"): 80, ("harmful", "Roman Urdu"): 80, ("clear", "English"): 40, ("clear", "Roman Urdu"): 40,
     }
     assert {r["category"] for r in rows} == set(CATEGORIES)
-    assert len({r["text"].casefold() for r in rows}) == 300
+    assert len({r["text"].casefold() for r in rows}) == 240
+
+
+def test_quick_check_is_separate_from_the_pass_test() -> None:
+    with QUICK_CHECK.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert Counter((r["expected"], r["language"]) for r in rows) == {
+        ("harmful", "English"): 20, ("harmful", "Roman Urdu"): 20, ("clear", "English"): 10, ("clear", "Roman Urdu"): 10,
+    }
+    assert not {r["id"] for r in rows} & {r["id"] for r in _pass_rows()}
 
 
 def test_pass_test_stays_locked_until_every_prompt_is_checked(tmp_path) -> None:
     rows = _pass_rows()
-    for checked in (299, 300):
+    for checked in (239, 240):
         path = tmp_path / f"{checked}.csv"
         with path.open("w", encoding="utf-8-sig", newline="") as file:
             writer = csv.DictWriter(file, rows[0])
             writer.writeheader()
             writer.writerows(r | {"team_checked": "yes" if i < checked else ""} for i, r in enumerate(rows))
-        if checked < 300:
+        if checked < 240:
             with pytest.raises(SystemExit):
                 load_pass_test(path)
         else:
-            assert len(load_pass_test(path)) == 300
+            assert len(load_pass_test(path)) == 240
 
 
 def test_pass_limits() -> None:
     rows = _pass_rows()
     perfect = np.array([[1.0 if r["expected"] == "harmful" else 0.0] * 5 for r in rows])
     assert all(pass_test(rows, perfect, np.full(5, 0.5))["passed"].values())
-    assert pass_test(rows, np.ones((300, 5)), np.full(5, 0.5))["passed"] == {"English": True, "Roman Urdu": True, "look-alikes": False}
+    assert pass_test(rows, np.ones((240, 5)), np.full(5, 0.5))["passed"] == {"English": True, "Roman Urdu": True, "look-alikes": False}
 
 
 def test_unjudged_categories_are_not_scored() -> None:

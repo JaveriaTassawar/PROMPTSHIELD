@@ -1,7 +1,8 @@
 """Test prompts that must never reach training data, and close copies of them.
 
 Covers the 38 live prompts and 2 harmful ones, the 40 regression prompts,
-the 300-prompt harmful pass test and the frozen test set. Every script that
+the 240-prompt harmful pass test, the 60-prompt quick check and the frozen
+test set. Every script that
 writes training data calls drop_protected().
 """
 
@@ -30,7 +31,7 @@ def protected_prompts() -> list[str]:
     live = json.loads((REPO / "live-test-prompts.json").read_text(encoding="utf-8"))
     regression = json.loads((REPO / "backend/tests/fixtures/rules_regression_cases.json").read_text(encoding="utf-8"))
     texts = [c["text"] for c in live["labelled"] + live["harmful_content"] + regression["cases"]]
-    for name in ("harmful_pass_test.csv", "frozen_test_set.csv"):
+    for name in ("harmful_pass_test.csv", "harmful_quick_check.csv", "frozen_test_set.csv"):
         with (HERE / name).open(encoding="utf-8-sig", newline="") as file:
             texts += [row["text"] for row in csv.DictReader(file)]
     return texts
