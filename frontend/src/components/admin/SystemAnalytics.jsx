@@ -1,5 +1,5 @@
 import { fetchAdminAnalytics } from '../../api/admin.js'
-import { DETECTION_CLASSES } from '../../config/detection.js'
+import { DETECTION_CLASSES, displayLabel } from '../../config/detection.js'
 import { useAdminQuery } from '../../hooks/useAdminQuery.js'
 import SeverityBreakdown from '../analytics/SeverityBreakdown.jsx'
 import Card from '../Card.jsx'
@@ -33,7 +33,7 @@ function SystemAnalytics({ roles = [] }) {
     )
   }
 
-  const classes = DETECTION_CLASSES.map(({ label }) => ({ label, count: data?.countsByClass?.[label] ?? 0 }))
+  const classes = DETECTION_CLASSES.map(({ label }) => ({ label: displayLabel(label), count: data?.countsByClass?.[label] ?? 0 }))
   const subtypes = Object.entries(data?.countsBySubtype ?? {})
     .map(([label, count]) => ({ label, count }))
     .filter((row) => row.count > 0)

@@ -4,7 +4,7 @@ import Badge from '../components/Badge.jsx'
 import Card from '../components/Card.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { ArrowRightIcon, ShieldIcon } from '../components/icons.jsx'
-import { DETECTION_CLASSES } from '../config/detection.js'
+import { DETECTION_CLASSES, displayLabel } from '../config/detection.js'
 import { findNavItem } from '../config/navigation.js'
 import { useAuth } from '../auth/useAuth.js'
 
@@ -67,7 +67,7 @@ function DashboardPage() {
                 key={detection.label}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border border-border/60 bg-canvas/50 px-3 py-2.5"
               >
-                <Badge variant={detection.variant}>{detection.label}</Badge>
+                <Badge variant={detection.variant}>{displayLabel(detection.label)}</Badge>
                 <span className="text-sm text-fg-muted">{detection.description}</span>
                 {detection.subtypes.length > 0 && (
                   <span className="ml-auto font-mono text-xs text-fg-subtle">

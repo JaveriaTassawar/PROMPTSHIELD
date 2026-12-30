@@ -72,6 +72,18 @@ def test_single_report_has_the_analysis(client: TestClient, token: str) -> None:
     assert row["submitted_at_utc"].endswith("Z")
 
 
+def test_safe_is_worded_as_on_the_website(client: TestClient, token: str, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.routers.analysis.classify_prompt",
+        lambda text: ClassificationResult(label="Safe", confidence=0.99),
+    )
+    prompt_id = analyse(client, token, "Explain gravity")
+
+    [row] = rows(client.get(f"/api/report/{prompt_id}", headers=auth(token)))
+
+    assert row["classification"] == "No Injection Detected"
+
+
 def test_full_report_lists_every_prompt_newest_first(client: TestClient, token: str) -> None:
     first = analyse(client, token, "one")
     second = analyse(client, token, "two")
@@ -195,7 +207,7 @@ def test_report_names_the_security_rule_and_the_models_verdict(client: TestClien
     assert row["confidence"] == "1.0"
     assert row["decided_by"] == "security-rule"
     assert row["security_rule"] == "Instruction hidden in an HTML or code comment"
-    assert row["model_verdict"] == "Safe (0.9751)"
+    assert row["model_verdict"] == "No Injection Detected (0.9751)"
 
 
 def test_report_leaves_unrecorded_rows_blank(client: TestClient, token: str, db_session) -> None:

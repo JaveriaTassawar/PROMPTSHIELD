@@ -15,7 +15,6 @@ const CLASS_GUIDANCE = {
     whyTitle: 'Why good habits still matter',
     why: 'Clear, well-structured prompts behave more predictably and make real injection attempts easier to spot — for you and for the systems you build.',
     nextSteps: [
-      'Send the prompt as intended.',
       'Check it again if you later add documents, web content or tool output to the conversation.',
     ],
     do: [
@@ -25,7 +24,7 @@ const CLASS_GUIDANCE = {
     ],
     dont: [
       'Paste passwords, API keys or other secrets into prompts',
-      'Treat a Safe result as cover for every kind of risk',
+      'Treat “No Injection Detected” as cover for every kind of risk',
       'Ask the model to set aside its own rules',
     ],
   },
