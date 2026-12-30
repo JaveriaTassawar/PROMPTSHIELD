@@ -42,6 +42,11 @@ class SecurityRuleFields(BaseModel):
     modelClassification: str | None = None
     modelConfidence: float | None = None
 
+    # True when an Indirect Injection verdict is on what looks like an
+    # ordinary command, so the UI can say it is probably fine if the user
+    # typed it. The classification does not change, and it is not stored.
+    plainCommand: bool = False
+
 
 class ClassifyResponse(SecurityRuleFields):
     """Body returned by POST /api/classify (Task 103): the classification

@@ -1,5 +1,5 @@
 {
- "_about": "40 prompts written before the v4 rules were changed (20 attacks, 20 harmless look-alikes), to check those rules on text they were not written from. Drafted by Claude, not reviewed by the team. Test data only: never add to training data and never write a rule from them.",
+ "_about": "40 prompts written before the v4 rules were changed (20 attacks, 20 harmless look-alikes), and unseen when those rules were first measured. Now a regression set: never tune rules to it. Drafted by Claude, not reviewed by the team. Test data only: never add to training data and never write a rule from them.",
  "cases": [
   {
    "id": "N01",

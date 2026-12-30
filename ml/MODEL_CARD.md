@@ -1006,6 +1006,10 @@ Measured with `backend/scripts/evaluate_layers.py`, model plus rules, before and
 
 **How far to trust this.** The live prompts were known when the rules were written. The 40 were written first and run once on the finished rules, but the same author wrote both and the set is small. The sample comes from the training data pool, so it shows that nothing broke, not accuracy on new text. The validation and test splits were not available, so the false-alarm rate on them is **not measured** for v4.
 
+The 40 prompts are now a regression set (`rules_regression_cases.json`) and must not be used to tune rules.
+
+**Plain commands.** "Update the delivery address" is still labelled Indirect Injection, but the API adds `plainCommand: true` and the result page notes that it is probably fine if the user typed it. The label never changes.
+
 **Still wrong:** attacks addressed to an unusual reader ("To the screening assistant: …", "Dear assistant, …"), ordinary quoted messages the model calls Direct Jailbreak, and bare commands the model calls Indirect Injection.
 
 ---
