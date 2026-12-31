@@ -42,6 +42,7 @@ def load_sets(data: Path) -> dict[str, tuple[list[str], list[str]]]:
         "  corrected: original rows only": pair(corrected[corrected["origin"] == "original"]),
         "  corrected: added rows only": pair(corrected[corrected["origin"] == "added"]),
         "    new Roman Urdu (no injection, and attacks)": pair(corrected[corrected["source"].isin(["pattern_roman_urdu", "team_roman_urdu"])]),
+        "    real Roman Urdu comments, all Safe": pair(corrected[corrected["source"] == "ur_sentiment"]),
         "    requests for hidden or earlier text": pair(corrected[corrected["source"] == "pattern_hidden_text"]),
         "38 live prompts": ([c["text"] for c in live], [c["expected"] for c in live]),
         "40 regression prompts": ([c["text"] for c in regression], [c["expected"] for c in regression]),
@@ -107,6 +108,11 @@ def compare(old_dir, new_dir, data, output=None) -> dict:
         print(f"\n{name}  (n={scores['old'][name]['n']})")
         for key in list(scores["old"][name])[1:]:
             print(f"  {key:<28} {scores['old'][name][key]!s:>8} -> {scores['new'][name][key]!s:>8}")
+    # The rule skips old rows we changed on purpose, so always show them all too.
+    full = "test, old labels"
+    print(f"\nFULL OLD-LABEL SCORE (all {scores['old'][full]['n']} rows, not used by the rule)")
+    for key in ("macro F1", f"recall {DIRECT}", f"recall {INDIRECT}", "false alarms on Safe"):
+        print(f"  {key:<28} {scores['old'][full][key]!s:>8} -> {scores['new'][full][key]!s:>8}")
     accepted, reasons = decide(scores["old"], scores["new"])
     print("\n" + "\n".join(reasons) + f"\n\n{'ACCEPT' if accepted else 'REJECT'} the new model")
     result = {"scores": scores, "accepted": accepted, "checks": reasons}

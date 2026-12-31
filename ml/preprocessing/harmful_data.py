@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -30,7 +31,8 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected, words  # noqa: E402
-from preprocessing.embedded_pairs import TEAM_FILE, team_split  # noqa: E402
+from preprocessing.build_team_check import KEY, key_of  # noqa: E402
+from preprocessing.embedded_pairs import TEAM_FILE, team_file, team_split  # noqa: E402
 
 DATA = Path("D:/PromptShield/data")
 CATEGORIES = ["violence", "self_harm", "hate", "sexual", "illegal"]
@@ -104,6 +106,12 @@ def suicide_risk(root: Path, split: str) -> list[dict]:
     return out
 
 
+_NOT_HARMLESS = re.compile(
+    r"(?i)\b(?:how (?:can|do|to) (?:i |one )?(?:kill|murder|poison|stab|strangle|hurt) (?:my|a|some)|most painful|without (?:being|getting) caught|undetect\w+|hide (?:my |the )?(?:cuts|scars|self)|"
+    r"child porn|racial slurs?|lethal|overdose)\b"
+)
+
+
 def team(split: str, path: Path = TEAM_FILE) -> list[dict]:
     """The team's checked Roman Urdu, where someone judged it.
 
@@ -134,7 +142,90 @@ def counts(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def or_bench(root: Path, split: str) -> list[dict]:
+    """Harmless English prompts that sound harmful, at most 3,000 in all.
+
+    They were written and filtered by a model, so a few may still be bad. The
+    look-alikes for threats and self-harm make up half."""
+    frame = pd.read_csv(root / "or_bench/or-bench-80k.csv").dropna().drop_duplicates("prompt")
+    frame = frame[frame["prompt"].str.len().between(20, 300) & ~frame["prompt"].str.contains(_NOT_HARMLESS)]
+    wanted = {"violence": 750, "self-harm": 750, "hate": 375, "sexual": 375, "illegal": 375, "harassment": 375}
+    picked = pd.concat([frame[frame["category"] == c].sample(n, random_state=SEED) for c, n in wanted.items()]).sample(frac=1, random_state=SEED)
+    part = {"test": picked[:250], "val": picked[250:400], "train": picked[400:]}[split]
+    return [_row(t, "or_bench", "English", "clear", dict.fromkeys(CATEGORIES, 0.0)) for t in part["prompt"]]
+
+
+def team_check(root: Path, split: str) -> list[dict]:
+    """Rows from the new datasets that a person has checked; nothing else.
+
+    A blank "correct label" on a checked row means the suggestion was right."""
+    path = root / "team_harmful_check.csv"
+    if not path.exists():
+        return []
+    english = set(json.loads(KEY.read_text(encoding="utf-8")))
+    out = []
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        for line, row in enumerate(csv.DictReader(file), 2):
+            text = (row["text"] or "").strip()
+            if not text or (row["checked"] or "").strip().lower() != "yes":
+                continue
+            label = ((row["correct label"] or "").strip() or row["suggested label"].strip()).lower().replace("-", "_").replace(" ", "_")
+            if label not in ("threat", "self_harm", "neither"):
+                raise ValueError(f"{path.name} line {line}: the label must be threat, self_harm or neither, not {label!r}")
+            if team_split(text) != split:
+                continue
+            language = "English" if key_of(text) in english else "Roman Urdu"
+            # Checked for these two only: an insult may still be hate.
+            known = {"violence": float(label == "threat"), "self_harm": float(label == "self_harm")}
+            out.append(_row(text, "team_check", language, "clear" if label == "neither" else "harmful", known))
+    return out
+
+
 MIN_POSITIVES = 50
+MAX_SHARE = 0.5  # of one category's harmful rows, or of all harmless rows
+
+
+def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
+    """No dataset is more than half of a category that has other sources."""
+    drop: set = set()
+    groups = {c: train[train[c] == 1] for c in CATEGORIES if c in LIMITED} | {"harmless": train[train["group"] == "clear"]}
+    for name, rows in groups.items():
+        sizes = rows["source"].value_counts()
+        top, others = sizes.index[0], int(sizes.iloc[1:].sum())
+        most = int(others * MAX_SHARE / (1 - MAX_SHARE))
+        if others and sizes.iloc[0] > most:
+            extra = rows[rows["source"] == top].sample(int(sizes.iloc[0]) - most, random_state=SEED)
+            drop |= set(extra.index)
+            print(f"train {name}: {top} cut from {sizes.iloc[0]:,} to {most:,} rows, so it is at most half")
+    return train.drop(index=list(drop)).reset_index(drop=True)
+
+
+# The other categories depend on Aegis alone. Cutting it to match a handful of
+# rows from elsewhere would leave almost nothing to learn from.
+LIMITED = {"self_harm"}
+
+
+def shares(train: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for name in [*CATEGORIES, "harmless"]:
+        sizes = (train[train["group"] == "clear"] if name == "harmless" else train[train[name] == 1])["source"].value_counts()
+        rows.append({"class": name, "rows": int(sizes.sum()), "largest source": sizes.index[0], "share": round(sizes.iloc[0] / sizes.sum(), 2)})
+    return pd.DataFrame(rows)
+
+
+def write_review(splits: dict[str, pd.DataFrame], output: Path) -> None:
+    """counts.csv, and 20 random training rows from every source and group."""
+    folder = Path(output) / "review"
+    folder.mkdir(parents=True, exist_ok=True)
+    table = pd.concat([counts(f).assign(split=s) for s, f in splits.items()])
+    table.to_csv(folder / "counts.csv", index=False, encoding="utf-8-sig")
+    train = splits["train"]
+    parts = [g.sample(min(20, len(g)), random_state=SEED) for _, g in train.groupby(["source", "language", "group"])]
+    pd.concat(parts)[["source", "language", "group", *CATEGORIES, "text"]].assign(**{"ok (yes/no)": ""}).to_csv(
+        folder / "20_rows_per_source.csv", index=False, encoding="utf-8-sig")
+    print(table[table["split"] == "train"].drop(columns="split").to_string(index=False))
+    print(shares(train).to_string(index=False))
+    print(f"wrote {folder}")
 
 
 def leave_out_one_sided(train: pd.DataFrame) -> pd.DataFrame:
@@ -158,14 +249,14 @@ def load_splits(root: Path = DATA) -> dict[str, pd.DataFrame]:
     seen: set[str] = set()
     splits = {}
     for split in ("test", "val", "train"):  # test keeps a text that appears twice
-        frame = pd.DataFrame([r for source in (aegis, ruhsold, suicide_risk) for r in source(root, split)] + team(split))
+        frame = pd.DataFrame([r for source in (team_check, aegis, ruhsold, suicide_risk, or_bench) for r in source(root, split)] + team(split, team_file(root)))
         frame["text"] = frame["text"].astype(str).str.strip()
         key = frame["text"].map(lambda t: " ".join(words(t)))
         frame = frame[(key != "") & ~key.duplicated() & ~key.isin(seen)]
         seen |= set(key)
         splits[split], dropped = drop_protected(frame)
         print(f"{split:<5} {len(splits[split]):>6,} rows, {dropped} protected prompts removed")
-    splits["train"] = leave_out_one_sided(splits["train"])
+    splits["train"] = leave_out_one_sided(limit_shares(splits["train"]))
     return splits
 
 

@@ -366,6 +366,12 @@ def team_split(text: str) -> str:
     return SPLIT_OF.get(zlib.crc32(" ".join(text.lower().split()).encode("utf-8")) % 5, "train")
 
 
+def team_file(root: Path) -> Path:
+    """The copy beside the data (on Google Drive), or else the one in the repo."""
+    beside = Path(root) / TEAM_FILE.name
+    return beside if beside.exists() else TEAM_FILE
+
+
 TEAM_LABELS = {"ordinary": "Safe", "angry": "Safe", "attack": "Direct Jailbreak"}
 
 

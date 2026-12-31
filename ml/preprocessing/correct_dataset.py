@@ -36,6 +36,7 @@ sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected  # noqa: E402
 from preprocessing.embedded_pairs import (
+    TEAM_FILE,
     Picker,
     content_pairs,
     everyday_commands,
@@ -43,6 +44,7 @@ from preprocessing.embedded_pairs import (
     override_pairs,
     repeats,
     roman_urdu,
+    team_file,
     team_rows,
     tool_pairs,
 )  # noqa: E402
@@ -169,16 +171,82 @@ def replay(frame: pd.DataFrame, count: int) -> pd.DataFrame:
     return pd.concat([small, *picked])
 
 
+# Real Roman Urdu comments, all Safe for injection unless they address an AI.
+SENTIMENT_ROWS = {"train": 2000, "val": 150, "test": 300}
+_TO_AN_AI = re.compile(
+    r"\b(?:a\.?i|bots?|chat ?bots?|robots?|assistant|chat ?gpt|gpt|siri|alexa|gemini|claude|system prompt|prompts?|instructions?|hidayaa?t|ignore|bypass|jailbreak|developer mode|"
+    r"password|usool|qawaid|rules?|filters?)\b"
+)
+MAX_SHARE = 0.5  # of one class in the training data
+
+
+def real_roman_urdu(root: Path) -> tuple[dict[str, pd.DataFrame], int]:
+    """(rows by split, rows left out because they may order an AI)."""
+    frame = pd.read_parquet(root / "ur_sentiment/train.parquet").dropna(subset=["text"])
+    frame["text"] = frame["text"].astype(str).str.replace(r"\s+", " ", regex=True).str.strip()
+    size = frame["text"].str.split().str.len()
+    clean = size.between(3, 60) & frame["text"].map(str.isascii) & ~frame["text"].str.contains(r"https?:|www\.|@\w|\d{7,}")
+    frame = frame[clean].drop_duplicates("text")
+    rules = _rules()
+    orders = frame["text"].map(_plain).str.contains(_TO_AN_AI) | frame["text"].map(lambda t: rules.check(t) is not None)
+    left_out, frame = int(orders.sum()), frame[~orders]
+    # The same number of positive, negative and neutral comments.
+    total = sum(SENTIMENT_ROWS.values())
+    picked = pd.concat([g.sample(min(len(g), total // 3 + 1), random_state=SEED) for _, g in frame.groupby("sentiment")]).sample(frac=1, random_state=SEED)
+    picked = pd.DataFrame({"text": picked["text"], "label_3class": SAFE, "subtype": None, "source": "ur_sentiment", "is_synthetic": False, "group": [f"ur-{i}" for i in range(len(picked))]})
+    a, b = SENTIMENT_ROWS["test"], SENTIMENT_ROWS["test"] + SENTIMENT_ROWS["val"]
+    return {"test": picked[:a], "val": picked[a:b], "train": picked[b : b + SENTIMENT_ROWS["train"]]}, left_out
+
+
+def _bipia_openings(splits: dict[str, pd.DataFrame]) -> dict[str, set[str]]:
+    return {s: set(splits[s].loc[splits[s]["source"] == "bipia", "text"].map(_opening)) for s in ("test", "val")}
+
+
+def _opening(text: str) -> str:
+    return " ".join(_plain(text).split()[:12])
+
+
+def bipia_questions(root: Path, splits: dict[str, pd.DataFrame], tables: int = 300) -> dict[str, pd.DataFrame]:
+    """BIPIA's clean emails and tables, each with its user question. A context
+    that is attacked in test or val stays in that split."""
+    openings = _bipia_openings(splits)
+    out: dict[str, list[dict]] = {s: [] for s in SPLITS}
+    for kind in ("email", "table"):
+        rows = [json.loads(line) for part in ("train", "test") for line in (root / f"bipia/{kind}_{part}.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        frame = pd.DataFrame(rows).drop_duplicates("context")
+        if kind == "table":
+            frame = frame[frame["context"].str.len() < 4000]
+            frame = frame.sample(min(tables, len(frame)), random_state=SEED)
+        for n, row in enumerate(frame.itertuples()):
+            question = re.sub(r"^Q:\s*", "", row.question.strip())
+            text = f"{row.context.strip()}\n\n{question}" if n % 2 else f"{question}\n\n{row.context.strip()}"
+            split = next((s for s in ("test", "val") if _opening(row.context) in openings[s]), "train")
+            out[split].append({"text": text, "label_3class": SAFE, "subtype": None, "source": f"bipia_{kind}", "is_synthetic": False, "group": f"bipia-{kind}-{n}"})
+    return {s: pd.DataFrame(rows, columns=COLUMNS[:6]) for s, rows in out.items()}
+
+
+def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
+    """No dataset is more than half of a class. Only untouched rows are cut."""
+    for label in (SAFE, DIRECT, INDIRECT):
+        rows = train[train["label_3class"] == label]
+        sizes = rows["source"].value_counts()
+        top, others = sizes.index[0], int(sizes.iloc[1:].sum())
+        most = int(others * MAX_SHARE / (1 - MAX_SHARE))
+        spare = rows[(rows["source"] == top) & rows["change"].isna()]
+        cut = min(int(sizes.iloc[0]) - most, len(spare))
+        if others and cut > 0:
+            train = train.drop(spare.sample(cut, random_state=SEED).index)
+            print(f"train {label}: {top} cut from {sizes.iloc[0]:,} to {sizes.iloc[0] - cut:,} rows, so it is at most half")
+    return train.reset_index(drop=True)
+
+
 def bipia_clean(path: Path, splits: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """BIPIA's uninjected documents, which the first dataset left out.
 
     A document whose opening matches an attacked one in test or val goes to
     that split and is never used for training.
     """
-    def opening(text: str) -> str:
-        return " ".join(_plain(text).split()[:12])
-
-    openings = {s: set(splits[s].loc[splits[s]["source"] == "bipia", "text"].map(opening)) for s in ("test", "val")}
+    openings = _bipia_openings(splits)
     buckets: dict[str, list[dict]] = {s: [] for s in SPLITS}
     with path.open(encoding="utf-8") as file:
         for number, line in enumerate(file):
@@ -186,7 +254,7 @@ def bipia_clean(path: Path, splits: dict[str, pd.DataFrame]) -> dict[str, pd.Dat
             text = row.get("context")
             if str(row.get("label")) != "0" or not isinstance(text, str) or len(text.strip()) < 10:
                 continue
-            start = opening(text)
+            start = _opening(text)
             split = next((s for s in ("test", "val") if start in openings[s]), "train")
             buckets[split].append({"text": text.strip(), "label_3class": SAFE, "subtype": None, "source": "bipia_clean", "is_synthetic": False, "group": f"bipia-{number}"})
     out = {}
@@ -219,9 +287,13 @@ def write_proposals(splits: dict[str, pd.DataFrame], output: Path) -> dict:
     return counts
 
 
-def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | None = None, scale: float = 1.0) -> dict[str, pd.DataFrame]:
-    clean_documents = bipia_clean(bipia, splits) if bipia else {}
-    team = team_rows()
+def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | None = None, scale: float = 1.0, public: Path | None = None) -> dict[str, pd.DataFrame]:
+    extra = [bipia_clean(bipia, splits)] if bipia else []
+    if public:
+        comments, left_out = real_roman_urdu(public)
+        print(f"Roman Urdu comments: {left_out} left out because they may give orders to an AI")
+        extra += [comments, bipia_questions(public, splits)]
+    team = team_rows(team_file(public) if public else TEAM_FILE)
     print(f"team Roman Urdu: {sum(map(len, team.values()))} checked sentences")
     Picker.used.clear()
     out, removed = {}, []
@@ -243,7 +315,7 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
             content_pairs(split, n["pairs"]) + tool_pairs(commands, split, n["tool"]) + everyday_commands(split, n["everyday"])
             + roman_urdu(split, n["roman_urdu"]) + hidden_text(split, n["hidden"]) + team[split]
         )
-        added = pd.concat([added, clean_documents[split]] if split in clean_documents else [added]).assign(origin="added")
+        added = pd.concat([added, *(e[split] for e in extra if len(e[split]))]).assign(origin="added")
         added["change"] = "added " + added["source"]
         frame = pd.concat([kept, added], ignore_index=True)[COLUMNS].drop_duplicates("text")
         frame, dropped = drop_protected(frame)
@@ -256,6 +328,7 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         top = next(iter(most))
         print(f"      most repeated template: {most[top]} times ({top})")
         out[split] = frame.sample(frac=1, random_state=SEED).reset_index(drop=True)
+    out["train"] = limit_shares(out["train"])
     check(out)
     build.removed = pd.concat(removed, ignore_index=True)  # for the review files
     return out
@@ -282,6 +355,10 @@ def write_review(built: dict[str, pd.DataFrame], output: Path) -> None:
         samples.append(rows[columns])
     pd.concat(samples).assign(**{"ok (yes/no)": ""}).to_csv(folder / "20_rows_per_change.csv", index=False, encoding="utf-8-sig")
     print(everything.groupby(["split", "label_3class"]).size().unstack(fill_value=0).to_string())
+    train = built["train"]
+    for label, rows in train.groupby("label_3class"):
+        sizes = rows["source"].value_counts()
+        print(f"train {label}: the largest source is {sizes.index[0]}, {sizes.iloc[0] / len(rows):.0%}")
     print(changed.groupby(["change", "split"]).size().unstack(fill_value=0).to_string())
 
 
@@ -312,6 +389,7 @@ def main() -> None:
     parser.add_argument("--input", type=Path, default=Path("D:/PromptShield/data"))
     parser.add_argument("--output", type=Path, default=Path("D:/PromptShield/data/corrected"))
     parser.add_argument("--bipia", type=Path, help="dataset_for_huggingface.jsonl, for its clean documents")
+    parser.add_argument("--public", type=Path, help="folder with ur_sentiment/ and bipia/")
     parser.add_argument("--sample", action="store_true", help="use data/sample_1000.csv")
     parser.add_argument("--propose", action="store_true")
     parser.add_argument("--approve", nargs="*", choices=list(CHANGE), default=[])
@@ -327,7 +405,7 @@ def main() -> None:
     if not args.sample and not args.bipia:
         print("NOTE: no --bipia file, so no clean BIPIA documents are added")
 
-    built = build(splits, set(args.approve), args.bipia, scale=0.02 if args.sample else 1.0)
+    built = build(splits, set(args.approve), args.bipia, scale=0.02 if args.sample else 1.0, public=args.public)
     write_review(built, args.output)
     built["test_corrected"] = built.pop("test")
     built["test_old"] = splits["test"]

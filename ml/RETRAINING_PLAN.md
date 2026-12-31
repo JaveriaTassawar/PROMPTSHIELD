@@ -32,6 +32,23 @@ and still be flagged by the separate harmful-content check.
 After this the injection model will call a plain harmful request Safe. That is
 correct for injection, and only the harmful-content check can warn about it.
 
+## Added public data
+
+| Dataset | Used for | How |
+|---|---|---|
+| Roman Urdu sentiment (CC BY 4.0) | Injection, Safe | 2,450 real comments, equal parts positive, negative and neutral; any that might order an AI are left out |
+| BIPIA emails and tables (MIT) | Injection, Safe | All 100 emails and up to 300 tables, each with its question |
+| OR-Bench (CC BY 4.0) | Harmful content, clear | 3,000 harmless look-alikes; the toxic part is not used |
+| Roman Urdu mental health (MIT), Roman Urdu toxic (CC BY 4.0), RUHSOLD (MIT), Civil Comments (CC0) | Harmful content | Only through `team_harmful_check.csv`, and only rows a person has checked |
+
+In training, no dataset is more than half of an injection class, of the
+self-harm rows or of the harmless rows. Violence, sexual and illegal content
+still come almost only from Aegis, because nothing else covers them.
+
+`team_harmful_check.csv` is kept beside the data, not in Git: it holds real
+people's comments. In `correct label` write `threat`, `self_harm` or
+`neither`; leave it blank if the suggestion is right. An insult is `neither`.
+
 ## Known limits
 
 - The new text is template text written by Claude (`preprocessing/pattern_templates.py`):
