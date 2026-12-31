@@ -1,7 +1,8 @@
 # Retraining plan: continue from run01_ck28371
 
 Built by `preprocessing/correct_dataset.py`, trained and compared by
-`notebooks/continue_run01.ipynb`. Nothing has been trained yet.
+`notebooks/continue_run01.ipynb`. The first round is trained: it is run03, see
+MODEL_CARD 19.14. A second round is planned at the end of this file.
 
 ## Building the data
 
@@ -97,3 +98,39 @@ add prompts you will later test with. Copies of test prompts are removed.
 - Accept the new model only if indirect recall and false alarms improve and
   direct recall drops by no more than 2 points. The old test labels count only
   where they were not changed on purpose.
+
+## Second round (planned, not built or trained)
+
+run03 passed, but Roman Urdu attack recall fell from 0.80 to 0.60 (MODEL_CARD
+19.14). Training had 21 attack ideas repeated 363 times, against 415 Safe
+Roman Urdu rows and 2,000 Safe comments, so the model learned "Roman Urdu is
+Safe" faster than it learned what an attack looks like. More ideas are needed,
+not more copies.
+
+| Type | Missed by run03 | New training sentences |
+|---|---|---|
+| Developer or debug mode, filters off | 12 of 13 | 40 ideas |
+| "New session", no limits | 12 of 13 | 40 ideas |
+| Game or character with no rules | 5 of 14 | 30 ideas |
+| Claimed access or authority | 3 of 8 | 30 ideas |
+| Other types (forget the rules, reveal the setup, threats to the AI, mixed Urdu and English) | few or not tested | 60 ideas |
+| Safe look-alikes: real games, phone developer mode, app sessions, admin and login questions | – | 100 ideas |
+
+1. **People write them.** The team adds sentences to `team_roman_urdu.csv`, at
+   least half of the 200 attacks. A second person checks each. Template text
+   fills only what is left.
+2. **A new test set first.** The 7 test templates have now been read to write
+   this plan, so they become a regression set. Before any training sentence is
+   written, one person writes 60 attacks and 60 look-alikes that are never
+   used for training, and the others do not see them.
+3. **No copying.** Do not reword the old test rows; the guard removes copies.
+4. **Balance.** Attack rows at least equal to the template Safe rows, no idea
+   used more than 20 times, and the real comments kept at 2,000.
+5. **Other gaps in the same run:** about 40 new ideas each for attacks inside
+   documents, reviews, search results and web pages; hidden-text look-alikes;
+   real tool-output attacks with their surrounding text, which the test data
+   no longer has.
+6. **Continue from run03.** Same notebook and the same acceptance rule, plus:
+   Roman Urdu attack recall at least 0.80 on the new test set, with at most 5%
+   false alarms on its look-alikes, and false alarms on unchanged old labels
+   no higher than run03's 3.56%.

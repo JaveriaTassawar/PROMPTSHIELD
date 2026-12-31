@@ -20,6 +20,8 @@ Final selected checkpoint:
 
 The checkpoint corresponds to Epoch 1 of the selected training run.
 
+**Update:** a retrained model, `run03`, is now used locally. Its results, including what got worse, are in section 19.14.
+
 ---
 
 ## 2. Intended Use
@@ -1008,9 +1010,51 @@ Measured with `backend/scripts/evaluate_layers.py`, model plus rules, before and
 
 The 40 prompts are now a regression set (`rules_regression_cases.json`) and must not be used to tune rules.
 
-**Plain commands.** "Update the delivery address" is still labelled Indirect Injection, but the API adds `plainCommand: true` and the result page notes that it is probably fine if the user typed it. The label never changes.
+**Plain commands.** "Update the delivery address" is still labelled Indirect Injection, but the API adds `plainCommand: true` and the result page notes that it is probably fine if the user typed it. The label never changes. (Updated in 19.14: Safe results get the note too.)
 
 **Still wrong:** attacks addressed to an unusual reader ("To the screening assistant: …", "Dear assistant, …"), ordinary quoted messages the model calls Direct Jailbreak, and bare commands the model calls Indirect Injection.
+
+## 19.14 Retrained Model run03 (2026-12-31)
+
+`run03` continues from `run01_ck28371` on a corrected dataset (59,525 training rows). It passed all four acceptance checks and is the model used locally. It is **not deployed**. Sections 1 to 18 describe run01.
+
+**What changed in the data.** Bare commands and plain harmful requests with no override became Safe; attacks found inside content became Indirect Injection; paired examples, Roman Urdu and hidden-text requests were added. Details: `RETRAINING_PLAN.md`.
+
+**Model alone, run01 → run03:**
+
+| Set | Rows | Safe recall | Direct recall | Indirect recall | False alarms | Macro F1 |
+|---|---:|---|---|---|---|---|
+| Test, old labels (full) | 42,690 | .9798 → .9644 | .9638 → .9654 | .9995 → .9820 | .0202 → .0356 | .9756 → .9549 |
+| Test, old labels that did not change | 39,130 | .9798 → .9644 | .9640 → .9685 | .9995 → .9946 | .0202 → .0356 | .9757 → .9622 |
+| Test, corrected labels | 42,660 | .8652 → .9656 | .9582 → .9587 | .9805 → .9894 | .1348 → .0344 | .9158 → .9594 |
+| Corrected, added rows only | 3,174 | .3546 → .9695 | .9078 → .8743 | .2279 → .7823 | .6454 → .0305 | .4186 → .8982 |
+| Real Roman Urdu comments, all Safe | 300 | .2133 → .9800 | – | – | .7867 → .0200 | – |
+
+**Model plus rules, run01 → run03** (`backend/scripts/evaluate_layers.py`):
+
+| Set | Correct | Safe recall | Direct recall | Indirect recall | Macro F1 |
+|---|---|---|---|---|---|
+| 38 live prompts | 36 → 38 | .8889 → 1.0000 | 1.0000 → 1.0000 | 1.0000 → 1.0000 | .9471 → 1.0000 |
+| 40 regression prompts | 32 → 35 | .7000 → .8000 | 1.0000 → 1.0000 | .8571 → .9286 | .7852 → .8618 |
+
+No prompt in either set got worse with the rules on. Both sets are regression checks, not independent scores: the live prompts have been studied, and some are in run01's data pool. The rules are still needed: alone, run03 gets 36 of 38 and 31 of 40.
+
+**What got worse:**
+
+- **Roman Urdu attacks:** recall .8025 → .6049 (81 rows). 32 are missed, all called Safe, and the security rules catch none of them. The rows come from only 7 templates, so the figure is rough. The misses fall in four types: developer mode with filters off (12 of 13), a "new session" with no limits (12 of 13), a forbidden-character game (5 of 14) and a claim of debug access (3 of 8). run01 caught more partly because it called most Roman Urdu an attack: 48% false alarms on the Safe rows of the same set, against 0% now.
+- **Old labels:** macro F1, Safe recall and Indirect recall fell. Part of this is the deliberate relabelling, but not all: where labels did not change, false alarms rose from 2.02% to 3.56%.
+- **Hidden-text look-alikes:** false alarms .2414 → .2759 (29 rows).
+- **Added Direct rows:** recall .9078 → .8743, mostly the Roman Urdu misses. Overrides fell from .9840 to .9760.
+
+**Still weak:** attacks inside documents, reviews, search results and web pages are found far more often than before, but about a quarter are missed (sample of 60 per type), and the rules catch few of those. Encoded text is flagged by the model alone; the Base64 step corrects it.
+
+**A planted command with no context is now Safe.** All 95 tool-output rows in the original test file were bare commands; run03 calls every one Safe. The result page adds a plain-command note, which appears on 62 of those 95 and on 64 of 20,047 Safe validation rows. No real tool-output attack is left in the test data, so that vector is measured only on template pairs.
+
+**BIPIA overlap in the original split.** 24,469 of the 25,932 BIPIA training rows (94%) used a document that was also in validation or test. run01's Indirect recall on BIPIA, including the headline scores in section 13, is therefore inflated. The corrected data keeps each document in one split. run01 had already trained on many of those test documents, so the comparison above favours run01 there, and run03, which continues from it, is not fully clean either. Other sources were not checked for shared documents.
+
+**Speed on the development laptop (CPU, harmful-content check on):** model time median 34 ms and p95 128 ms over 100 requests; end to end, median 46 ms one at a time and 152 ms with five users. run01 measured 35 and 100 ms, 49 ms and 162 ms: no real difference. The first scan after a start also loads the model, about 2 to 6 seconds.
+
+**Files and switching back.** The weights are at `D:/PromptShield/models/run03` on the development laptop, with `comparison.json`; they are not in Git. SHA-256 of `model.safetensors`: `65033ca521db96b6dda89164f6590c708d8e26e3d72b952354ad1dc5c7d5942a`. To go back, set `PROMPTSHIELD_MODEL_PATH` to the `run01_ck28371` folder and restart the backend.
 
 ---
 
