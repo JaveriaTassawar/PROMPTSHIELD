@@ -42,6 +42,21 @@ describe('TC-11: simulation sandbox', () => {
     expect(await screen.findByText('The Unrestricted Persona')).toBeInTheDocument()
   })
 
+  it('each scenario shows the status the backend gives for this user', async () => {
+    fetchScenarios.mockResolvedValue([
+      { ...SCENARIO, status: 'not_started' },
+      { ...SCENARIO, slug: 'b', title: 'Second', status: 'in_progress' },
+      { ...SCENARIO, slug: 'c', title: 'Third', status: 'completed' },
+    ])
+    renderWithAuth({ '/simulation': <SimulationLabPage /> }, { path: '/simulation' })
+
+    const card = async (name) => (await screen.findByRole('radio', { name })).closest('label')
+    expect(await card(/unrestricted persona/i)).toHaveTextContent('Not started')
+    expect(await card(/second/i)).toHaveTextContent('In progress')
+    expect(await card(/third/i)).toHaveTextContent('Completed')
+    expect(screen.getAllByText('Completed')).toHaveLength(1)
+  })
+
   it('a scenario loads and its turns are scanned by the model', async () => {
     scanTurn.mockResolvedValue({
       classification: 'Direct Jailbreak', subtype: 'Persona Hijacking', confidenceScore: 0.98,

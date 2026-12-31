@@ -58,10 +58,29 @@ describe('TC-14: learning progress', () => {
     const user = userEvent.setup()
     renderWithAuth({ '/learning': <LearningHubPage /> }, { path: '/learning' })
 
-    await user.click(within(await screen.findByRole('article', { name: 'Role Override' })).getByRole('button', { pressed: false }))
+    await user.click(within(await screen.findByRole('article', { name: 'Role Override' })).getByRole('button', { name: /mark as complete/i }))
 
     expect(saveModuleProgress).toHaveBeenCalledWith('role-override', 'completed')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '3 of 4 modules completed')
     expect(screen.getByText('300')).toBeInTheDocument()
+  })
+
+  it('a new user sees Not started on every module, and Completed on none', async () => {
+    fetchLearningProgress.mockResolvedValue({
+      modules: TUTORIALS.map(({ id }) => ({ module: id, status: 'not_started' })), completed: 0, total: 4, xp: 0,
+    })
+    renderWithAuth({ '/learning': <LearningHubPage /> }, { path: '/learning' })
+
+    expect(await screen.findAllByText('Not started')).toHaveLength(4)
+    expect(screen.queryByText(/^completed$/i)).not.toBeInTheDocument()
+    expect(saveModuleProgress).not.toHaveBeenCalled() // opening the page records nothing
+  })
+
+  it('shows no status, rather than a guess, when progress cannot be loaded', async () => {
+    fetchLearningProgress.mockRejectedValue(new Error('offline'))
+    renderWithAuth({ '/learning': <LearningHubPage /> }, { path: '/learning' })
+
+    expect(await screen.findByText(/saved progress couldn’t be loaded/i)).toBeInTheDocument()
+    expect(screen.queryByText(/^(not started|in progress|completed)$/i)).not.toBeInTheDocument()
   })
 })
