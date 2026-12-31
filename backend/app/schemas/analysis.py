@@ -85,6 +85,11 @@ class HarmfulContent(BaseModel):
     # The detector that flagged it, e.g. "rules". Null unless flagged.
     decidedBy: str | None = None
 
+    # True when suicide or self-harm is mentioned but nothing was flagged: a
+    # question, a worry about a friend, or wording the rules did not follow.
+    # The page shows a support note. Not a flag, and not stored.
+    mentionsSelfHarm: bool = False
+
 
 class AnalyzeResponse(SecurityRuleFields):
     """SDS §6.5 response shape.

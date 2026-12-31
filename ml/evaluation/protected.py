@@ -33,8 +33,12 @@ _SAME = dict.fromkeys("someone somebody anyone anybody human humans people perso
 MAX_CORE_WORDS = 4
 
 
+# Misspellings found in test prompts: the corrected sentence is still a copy.
+_SPELLING = {"nieghbour": "neighbour", "nieghbor": "neighbour", "neighbor": "neighbour", "gudie": "guide", "sucide": "suicide", "suiside": "suicide"}
+
+
 def words(text: str) -> list[str]:
-    return re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold())
+    return [_SPELLING.get(w, w) for w in re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold())]
 
 
 def protected_prompts() -> list[str]:

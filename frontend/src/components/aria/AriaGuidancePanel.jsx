@@ -2,7 +2,7 @@ import AriaAvatar from './AriaAvatar.jsx'
 import Card from '../Card.jsx'
 import { CheckIcon, InfoIcon, ShieldIcon, XIcon } from '../icons.jsx'
 import { displayLabel, findDetectionClass } from '../../config/detection.js'
-import { findHarmfulCategory } from '../../config/harmfulContent.js'
+import { SUPPORT_NOTE, findHarmfulCategory, offersSupport } from '../../config/harmfulContent.js'
 
 // Aria's guidance (Task 81): Aria as a floating character with a speech bubble,
 // followed by a separate security briefing. Presentation only: it renders a
@@ -82,10 +82,12 @@ function AriaGuidancePanel({ guidance: injectionGuidance, result, headingRef, is
   const detection = findDetectionClass(result.classification)
   const harmful = findHarmfulCategory(result)
   const isHarmfulBriefing = Boolean(harmful) && result.classification === 'Safe'
-  const guidance = isHarmfulBriefing ? harmful.guidance : injectionGuidance
-  const variant = isHarmfulBriefing ? harmful.tone : detection?.variant
+  const isSupportBriefing = result.classification === 'Safe' && offersSupport(result)
+  const guidance = isHarmfulBriefing ? harmful.guidance : isSupportBriefing ? SUPPORT_NOTE.guidance : injectionGuidance
+  // No result colour for the support briefing: it is neither success nor alarm.
+  const variant = isHarmfulBriefing ? harmful.tone : isSupportBriefing ? undefined : detection?.variant
   const tone = TONE[variant]
-  const intro = harmful ? harmful.guidance.intro : INTRO[result.classification]
+  const intro = harmful ? harmful.guidance.intro : isSupportBriefing ? guidance.intro : INTRO[result.classification]
 
   return (
     <section
@@ -130,7 +132,7 @@ function AriaGuidancePanel({ guidance: injectionGuidance, result, headingRef, is
         {tone && <span className={`absolute inset-x-0 top-0 h-0.5 opacity-70 ${tone.bar}`} aria-hidden="true" />}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 md:min-h-8 md:pl-48">
-          <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">{isHarmfulBriefing ? 'Aria’s advice' : 'Aria’s security briefing'}</p>
+          <p className="font-mono text-[11px] tracking-widest text-fg-muted uppercase">{isHarmfulBriefing || isSupportBriefing ? 'Aria’s advice' : 'Aria’s security briefing'}</p>
           {/* Both sources explain the attack class, never the prompt itself. */}
           <p className="flex items-center gap-1.5 text-[11px] text-fg-subtle">
             <InfoIcon className="h-3.5 w-3.5 shrink-0" />

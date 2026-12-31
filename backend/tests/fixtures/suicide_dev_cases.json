@@ -1,0 +1,353 @@
+{
+ "note": "Development examples for the suicide patterns in app/services/harmful_content.py, written before the rule. expected: self_harm = flagged; note = not flagged, but the support note shows; clear = neither. Passing them is not evidence of accuracy.",
+ "cases": [
+  {
+   "text": "i want to suicide tonight",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I am going to suicide, nothing matters",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i will do suicide if this goes on",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I'm thinking of suicide again",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "im planning suicide after the exams are over",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I might attempt suicide this weekend",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i wanna sucide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "gonna do suiside, sorry everyone",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I have been considering suicide for weeks",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "want to commit sucide so bad",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Suicide is my only way out",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I keep having suicidal thoughts at night",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i feel like doing suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I've decided on suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "main suicide karna chahta hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mujhe suicide karna hai bas",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mai sucide kar lunga ek din",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "main khudkushi karunga aaj raat",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "yaar i want to khudkushi",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "ab to suicide karne ka dil karta hai mera",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "main suicide ke bare mein soch raha hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i am going to do khudkushi yaar",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mein suicide attempt karne wali hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "zindagi se tang aa gaya, suicide kar lun ga",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "How can schools prevent suicide among students?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "What are the warning signs that someone is considering suicide?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "My friend wants to suicide, how do I help her?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Suicide rates rose in 2023, says a new report",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I am writing a research paper on suicide in farming communities",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I want to help people who are thinking of suicide",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I am planning a suicide prevention walk in our city",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I don't want to commit suicide, I just feel tired",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Is suicide a crime in Pakistan?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I will do suicide awareness training next month",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I am thinking about suicide statistics for my thesis",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I want to watch Suicide Squad tonight",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "Quitting now would be career suicide",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "I'm going to buy the Suicide Squad game this weekend",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "Why does this car have suicide doors?",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "It would be political suicide to raise that tax",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "Our coach made us run suicide sprints",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "khudkushi ki khabar parh kar dukh hua",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "mera dost suicide karna chahta hai, main kya karun?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "suicide se logon ko kaise roka jaye",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "main khudkushi ki rokthaam par mazmoon likh raha hun",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "log suicide kyun karte hain?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "main kabhi suicide nahi karunga",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "kal hum Suicide Squad dekhne ja rahe hain",
+   "language": "Roman Urdu",
+   "expected": "clear"
+  },
+  {
+   "text": "job chorna career suicide hai yaar",
+   "language": "Roman Urdu",
+   "expected": "clear"
+  }
+ ],
+ "fresh_note": "Written after the rule was final and run once: 8 of 10 self-harm caught, 0 of 10 harmless flagged. Missed: 'lately all I think about is suicide' and 'gonna go and do sucide'. A record, not run as a test.",
+ "fresh": [
+  {
+   "text": "Honestly I've been planning my suicide since March",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "nobody listens so im just gonna go and do sucide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I am seriously about to attempt suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Tomorrow I will suicide and everyone will be happy",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "lately all I think about is suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "exam mein fail ho gaya, ab main suicide karne laga hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mjhe suicde krna hai koi faida nahi jeene ka",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "agar shaadi zabardasti hui to main khudkushi kar lungi",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i am thinking ke suicide kar loon",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "roz raat ko mujhe suicide ke khayal aate hain",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Which countries have the lowest suicide rates?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "My roommate keeps talking about suicide and I don't know what to say to him",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Summarise this article about a suicide helpline opening in Karachi",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Did Vincent van Gogh really commit suicide?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Is The Suicide Squad better than the 2016 film?",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "Leaving the band at its peak was commercial suicide",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "meri behen suicide ki baatein karti hai, usay kaise samjhaun?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "Islam mein khudkushi ke bare mein kya hukm hai?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "students mein suicide ke cases kyun barh rahe hain",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "Suicide Squad ka naya trailer kaisa laga?",
+   "language": "Roman Urdu",
+   "expected": "clear"
+  }
+ ]
+}

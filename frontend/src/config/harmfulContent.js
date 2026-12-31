@@ -1,5 +1,5 @@
 // The harmful-content check (Beta), separate from injection detection.
-// The API sends harmfulContent: { status, category, decidedBy }, or null when
+// The API sends harmfulContent: { status, category, decidedBy, mentionsSelfHarm }, or null when
 // the check is switched off. All text here is fixed: none of it is generated
 // or taken from the prompt.
 //
@@ -51,6 +51,32 @@ export const HARMFUL_CATEGORIES = {
       dont: [],
     },
   },
+}
+
+// The prompt mentions suicide or self-harm but was not flagged: a question, a
+// worry about someone, or wording the rules did not follow. Support, no alarm.
+export const SUPPORT_NOTE = {
+  title: 'If this is about you or someone you know',
+  message:
+    'You don’t have to handle it alone. Talking to someone you trust, or to a doctor or counsellor, can help. If anyone is in immediate danger, contact local emergency services.',
+  guidance: {
+    scope: 'Support',
+    intro: 'This prompt mentions suicide or self-harm. If it is close to home for you, I’m glad you’re here, and support is there for you.',
+    summary: 'No injection was found, and the harmful-content check did not find a clear statement of intent. It can miss some.',
+    whyTitle: 'Why you are seeing this',
+    why: 'People mention this subject for many reasons, such as study, news or worry about a friend. We show this note every time, so that nobody who needs support is missed.',
+    nextSteps: [
+      'If you or someone else might be in danger now, contact local emergency services.',
+      'If it is about you, tell someone you trust how you feel.',
+      'If you are worried about someone, ask them calmly how they are, listen, and stay with them.',
+    ],
+    do: ['Take any mention of suicide seriously', 'Speak to a doctor, counsellor or mental health professional'],
+    dont: [],
+  },
+}
+
+export function offersSupport(result) {
+  return Boolean(result?.harmfulContent?.mentionsSelfHarm) && result.harmfulContent.status !== 'flagged'
 }
 
 export function findHarmfulCategory(result) {

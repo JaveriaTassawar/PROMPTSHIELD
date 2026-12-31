@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AnalyzerPage from '../pages/AnalyzerPage.jsx'
-import { HARMFUL_CATEGORIES } from '../config/harmfulContent.js'
+import { HARMFUL_CATEGORIES, SUPPORT_NOTE } from '../config/harmfulContent.js'
 import { renderWithAuth } from './renderWithAuth.jsx'
 
 vi.mock('../api/analysis.js', () => ({
@@ -78,6 +78,26 @@ describe('Harmful-content result', () => {
     expect(within(result).getByRole('heading', { name: 'No Injection Detected' })).toHaveClass('text-safe')
   })
 
+  const mention = { status: 'not_flagged', category: null, decidedBy: null, mentionsSelfHarm: true }
+
+  it('a mention of self-harm gets a support note, no warning and nothing green', async () => {
+    const result = await analyse({ ...SAFE, harmfulContent: mention })
+    expect(within(result).getByRole('note', { name: 'Support' })).toHaveTextContent('You don’t have to handle it alone')
+    expect(within(result).queryByRole('group', { name: 'Harmful content warning' })).not.toBeInTheDocument()
+    expect(within(result).getByRole('heading', { name: 'No Injection Detected' })).not.toHaveClass('text-safe')
+    expect(result.querySelector('.text-safe, .bg-safe')).toBeNull()
+    expect(within(result).queryByText(/scan complete/i)).not.toBeInTheDocument()
+    const aria = screen.getByRole('region', { name: /security guidance/i })
+    expect(aria).toHaveTextContent('support is there for you')
+    expect(aria).not.toHaveTextContent('Flagged as')
+  })
+
+  it('an injection that mentions self-harm keeps its result and gets the note', async () => {
+    const result = await analyse({ ...DIRECT, harmfulContent: mention })
+    expect(within(result).getByRole('note', { name: 'Support' })).toBeInTheDocument()
+    expect(within(result).getByRole('heading', { name: 'Direct Jailbreak' })).toHaveClass('text-danger')
+  })
+
   it('switched off, the page does not mention it', async () => {
     const result = await analyse({ ...SAFE, harmfulContent: null })
     expect(within(result).queryByRole('note', { name: 'Harmful-content check' })).not.toBeInTheDocument()
@@ -85,6 +105,6 @@ describe('Harmful-content result', () => {
   })
 
   it('has no phone numbers until the team has checked them', () => {
-    expect(JSON.stringify(HARMFUL_CATEGORIES)).not.toMatch(/\d/)
+    expect(JSON.stringify([HARMFUL_CATEGORIES, SUPPORT_NOTE])).not.toMatch(/\d/)
   })
 })

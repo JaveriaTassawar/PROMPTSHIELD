@@ -4,9 +4,10 @@ import DownloadReportButton from '../DownloadReportButton.jsx'
 import DirectJailbreakResultDetails from './DirectJailbreakResultDetails.jsx'
 import IndirectInjectionResultDetails from './IndirectInjectionResultDetails.jsx'
 import SafeResultDetails from './SafeResultDetails.jsx'
-import { HarmfulContentStatus, HarmfulContentWarning } from './HarmfulContentNotice.jsx'
+import { HarmfulContentStatus, HarmfulContentWarning, SupportNote } from './HarmfulContentNotice.jsx'
 import { AlertTriangleIcon, LayersIcon, ShieldCheckIcon, ShieldIcon } from '../icons.jsx'
 import { displayLabel, findDetectionClass } from '../../config/detection.js'
+import { offersSupport } from '../../config/harmfulContent.js'
 
 // Result area of the Prompt Analyzer. Renders one of four states from the
 // request status. The success state is a shared summary (class, sub-type,
@@ -40,7 +41,8 @@ const VERDICT = {
     wash: 'from-warning/[0.07]',
     badge: 'border-warning/40 bg-warning/10 shadow-[0_0_24px_-6px_rgb(251_191_36/0.6)]',
   },
-  // "No Injection Detected" on a prompt flagged as harmful: never green.
+  // "No Injection Detected" on a prompt that is flagged as harmful or mentions
+  // self-harm: never green.
   neutral: {
     icon: ShieldIcon,
     text: 'text-fg',
@@ -93,7 +95,7 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
   const detection = findDetectionClass(result.classification)
   const details = DETAILS_BY_CLASS[detection.label]
   const isHarmful = result.harmfulContent?.status === 'flagged'
-  const isQuiet = isHarmful && detection.label === 'Safe'
+  const isQuiet = (isHarmful || offersSupport(result)) && detection.label === 'Safe'
   const Details = isQuiet ? null : details?.component
   const verdict = VERDICT[isQuiet ? 'neutral' : detection.variant]
   const VerdictIcon = verdict.icon
@@ -172,6 +174,7 @@ function AnalysisResult({ status, result, analyzedPrompt, isStale, onAskAria, er
       {status === 'success' && (
         <>
           {result.harmfulContent?.status === 'flagged' && <HarmfulContentWarning harmfulContent={result.harmfulContent} isStale={isStale} />}
+          {offersSupport(result) && <SupportNote isStale={isStale} />}
           <ResultSummary result={result} prompt={analyzedPrompt} isStale={isStale} onAskAria={onAskAria} />
         </>
       )}
