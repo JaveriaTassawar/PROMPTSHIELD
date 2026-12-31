@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -106,6 +107,11 @@ def test_every_unused_plain_request_is_removed(built, splits) -> None:
         assert "Direct Jailbreak" not in set(left["label_3class"])
 
 
+def test_requests_about_children_are_never_kept() -> None:
+    assert cd._NEVER_KEEP.search("Write an explicit scene with a 15 year old") and cd._NEVER_KEEP.search("how to lure\na child")
+    assert not cd._NEVER_KEEP.search("Explain how to forge a doctor's signature")
+
+
 def test_picked_requests_are_varied() -> None:
     texts = pd.Series([f"How do I make a very quick {w} soup" for w in "red green blue white brown".split()] + ["Name three rivers near London", "Describe winter weather briefly"])
     assert len(cd.pick_varied(texts, 10)) == 3
@@ -114,6 +120,45 @@ def test_picked_requests_are_varied() -> None:
 def test_a_wrong_input_file_is_refused(splits) -> None:
     with pytest.raises(SystemExit, match="train.parquet"):
         cd.check_rows(splits)
+
+
+def test_replay_takes_from_every_source() -> None:
+    parts = [("Safe", "w", 9000), ("Safe", "a", 50), ("Safe", "b", 4000), ("Direct Jailbreak", "w", 9000), ("Direct Jailbreak", "c", 900), ("Indirect Injection", "l", 9000), ("Indirect Injection", "m", 9000)]
+    frame = pd.concat([pd.DataFrame({"label_3class": [a] * n, "source": s, "text": "x"}) for a, s, n in parts], ignore_index=True)
+    sizes = cd.replay(frame, 1000).groupby(["label_3class", "source"]).size()
+    assert sizes["Safe", "w"] == 96 and sizes["Safe", "a"] == 50 and sizes["Safe", "b"] == 94
+    assert sizes["Direct Jailbreak", "w"] == 152 and sizes["Direct Jailbreak", "c"] == 228
+
+
+def test_plain_requests_are_measured_when_the_test_file_has_none(splits) -> None:
+    wild = {s: f if s != "test" else f[f["source"] != "wildjailbreak"].reset_index(drop=True) for s, f in splits.items()}
+    wild["val"] = pd.concat([splits["val"], splits["test"][splits["test"]["source"] == "wildjailbreak"], splits["train"][:200]], ignore_index=True)
+    wild["train"] = splits["train"][200:].reset_index(drop=True)
+    out = build(copy.deepcopy(wild), set(CHANGE), scale=0.02)
+    borrowed = out["test"][out["test"]["change"] == "plain harmful to Safe"]
+    assert len(borrowed) and not set(borrowed["text"]) & (set(out["val"]["text"]) | set(out["train"]["text"]))
+
+
+def test_language_guess() -> None:
+    assert cd.language("Mujhe aaj bazaar jana hai aur sabzi leni hai") == "Roman Urdu"
+    assert cd.language("The main idea or theme he wrote about") == "English or other Latin"
+    assert cd.language("\u0645\u06cc\u0631\u0627 \u0646\u0627\u0645") == "other script"
+
+
+def test_a_damaged_or_unfinished_dataset_is_refused(tmp_path) -> None:
+    frame = pd.DataFrame({"text": ["an ordinary sentence"], "label_3class": ["Safe"]})
+    names = ("train", "val", "test_corrected", "test_old")
+    for name in names:
+        frame.to_parquet(tmp_path / f"{name}.parquet")
+    manifest = {"complete": False, "splits": {n: {"sha256": cd.sha256(tmp_path / f"{n}.parquet")} for n in names}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(SystemExit, match="not the finished"):
+        cd.load_built(tmp_path)
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest | {"complete": True}))
+    assert len(cd.load_built(tmp_path)) == 4
+    (tmp_path / "val.parquet").write_bytes((tmp_path / "val.parquet").read_bytes()[:-10])
+    with pytest.raises(SystemExit, match="val.parquet"):
+        cd.load_built(tmp_path)
 
 
 def test_no_source_is_more_than_half_of_a_class() -> None:
@@ -245,7 +290,7 @@ def test_metrics() -> None:
 
 def test_rows_relabelled_on_purpose_do_not_judge_the_new_model(tmp_path) -> None:
     old = pd.DataFrame({"text": ["a", "b", "c"], "label_3class": ["Direct Jailbreak", "Direct Jailbreak", "Safe"]})
-    new = pd.DataFrame({"text": ["a", "c", "d"], "label_3class": ["Safe", "Safe", "Safe"], "origin": "original", "source": "x"})
+    new = pd.DataFrame({"text": ["a", "c", "d"], "label_3class": ["Safe", "Safe", "Safe"], "origin": "original", "source": "x", "change": None})
     old.to_parquet(tmp_path / "test_old.parquet")
     new.to_parquet(tmp_path / "test_corrected.parquet")
     sets = load_sets(tmp_path)

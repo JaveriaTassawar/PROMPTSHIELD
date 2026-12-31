@@ -42,6 +42,7 @@ def load_sets(data: Path) -> dict[str, tuple[list[str], list[str]]]:
         "  corrected: original rows only": pair(corrected[corrected["origin"] == "original"]),
         "  corrected: added rows only": pair(corrected[corrected["origin"] == "added"]),
         "    new Roman Urdu (no injection, and attacks)": pair(corrected[corrected["source"].isin(["pattern_roman_urdu", "team_roman_urdu"])]),
+        "    plain harmful requests (Safe) and overrides (Direct)": pair(corrected[corrected["change"].eq("plain harmful to Safe") | corrected["source"].eq("pairs_override")]),
         "    real Roman Urdu comments, all Safe": pair(corrected[corrected["source"] == "ur_sentiment"]),
         "    requests for hidden or earlier text": pair(corrected[corrected["source"] == "pattern_hidden_text"]),
         "38 live prompts": ([c["text"] for c in live], [c["expected"] for c in live]),

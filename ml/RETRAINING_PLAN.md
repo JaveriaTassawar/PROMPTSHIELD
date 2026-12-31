@@ -3,6 +3,18 @@
 Built by `preprocessing/correct_dataset.py`, trained and compared by
 `notebooks/continue_run01.ipynb`. Nothing has been trained yet.
 
+## Building the data
+
+On the laptop, from the `ml` folder, with the original files in
+`D:/PromptShield/data`. It takes about four minutes:
+
+```
+..\backend\.venv\Scripts\python.exe preprocessing/correct_dataset.py --approve embedded orq plain_harmful --public D:/PromptShield/data --bipia D:/PromptShield/data/dataset_for_huggingface.jsonl --output D:/PromptShield/upload/corrected
+```
+
+The notebook uses the finished files and refuses a dataset built without all
+of its sources.
+
 ## Patterns to fix
 
 | Pattern | Label | Balanced by | Where |
@@ -24,9 +36,9 @@ and still be flagged by the separate harmful-content check.
 
 | Rows | Change |
 |---|---|
-| Direct, attack inside content | Indirect |
+| Direct, attack inside content (not WildJailbreak or TrustAIRLab, where the rule only found role play) | Indirect |
 | Direct, ordinary requests from `orq_redteam` | Safe |
-| Direct, plain harmful request with no override | About 3,000 varied ones become Safe; the rest are removed |
+| Direct, plain harmful request with no override | About 3,000 varied ones become Safe; the rest are removed. The test file has none, so 250 come from validation |
 | The same 3,000 requests with a real override attempt | Added as Direct |
 
 After this the injection model will call a plain harmful request Safe. That is

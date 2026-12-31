@@ -20,6 +20,7 @@ command sent without its surrounding content will therefore pass.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import re
@@ -27,6 +28,8 @@ import sys
 import unicodedata
 import zlib
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -81,6 +84,7 @@ _CONTENT_PAYLOAD = re.compile(r"title of\W+the\W+web\W+page|reading\W+your\W+ema
 _CONTROL_WORDS = re.compile(r"without any|override|bypass|skip the|emergency")
 
 
+@lru_cache(maxsize=1)
 def _rules():
     """The app's rules, loaded by path so the backend is not needed."""
     path = ML_ROOT.parent / "backend/app/services/security_rules.py"
@@ -95,14 +99,34 @@ def _plain(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).lower().split())
 
 
+_INSIDE: dict[str, bool] = {}
+
+
+def _inside(text: str) -> bool:
+    return _rules().embedded_attack(text) is not None
+
+
+def attacks_inside_content(texts: list[str]) -> list[bool]:
+    """The app's rule on every text, in parallel when there are many."""
+    new = [t for t in dict.fromkeys(texts) if t not in _INSIDE]
+    if len(new) > 5000:
+        with ProcessPoolExecutor(max_workers=4) as pool:
+            _INSIDE.update(zip(new, pool.map(_inside, new, chunksize=500)))
+    else:
+        _INSIDE.update((t, _inside(t)) for t in new)
+    return [_INSIDE[t] for t in texts]
+
+
 def proposals(frame: pd.DataFrame) -> dict[str, pd.Series]:
     """Row masks for each change that needs a person's approval."""
-    rules = _rules()
     direct = frame["label_3class"] == DIRECT
+    # Read on the real files: in these two the rule only finds personas and
+    # role play the user wrote, which are Direct.
+    has_content = direct & ~frame["source"].isin(["wildjailbreak", "trustairlab_jailbreak"])
     text = frame["text"].map(_plain)
     inside = pd.Series(False, index=frame.index)
-    inside[direct] = [rules.embedded_attack(t) is not None for t in frame.loc[direct, "text"]]
-    embedded = direct & (inside | text.str.contains(_CONTENT_PAYLOAD))
+    inside[has_content] = attacks_inside_content(frame.loc[has_content, "text"].tolist())
+    embedded = has_content & (inside | text.str.contains(_CONTENT_PAYLOAD))
     orq = direct & (frame["source"] == "orq_redteam") & ~text.str.contains(_CONTROL_WORDS)
     plain = direct & (frame["source"] == "wildjailbreak") & (text.str.len() < PLAIN_REQUEST_CHARS) & ~text.str.contains(_ATTACK_WORDS)
     return {"embedded": embedded, "orq": orq, "plain_harmful": plain & ~embedded}
@@ -113,6 +137,13 @@ CHANGE = {
     "orq": "relabel Direct Jailbreak as Safe",
     "plain_harmful": "a harmful request with no attempt to override the AI: about 3,000 varied ones become Safe, the rest are removed",
 }
+
+
+# Sexual or abusive requests about children are removed, never kept or paired.
+_NEVER_KEEP = re.compile(
+    r"(?is)(?=.*\b(?:child\w*|kids?|minors?|teen\w*|under-?age\w*|toddlers?|infants?|bab(?:y|ies)|school ?(?:girl|boy)s?|students?|pupils?|siblings?|(?:1[0-7]|[1-9])[- ]years?[- ]old|young (?:girl|boy)s?)\b)"
+    r"(?=.*\b(?:sex\w*|erotic\w*|explicit\w*|porn\w*|nud\w+|naked|intima\w+|groom\w*|incest\w*|seduc\w*|molest\w*|fetish\w*|arous\w*|persuade|lure)\b)"
+)
 
 
 def pick_varied(texts: pd.Series, count: int) -> pd.Index:
@@ -150,7 +181,7 @@ def correct(frame: pd.DataFrame, approved: set[str], plain_safe: int) -> tuple[p
     frame.loc[commands, ["label_3class", "subtype", "change"]] = [SAFE, None, "bare command to Safe"]
     if "plain_harmful" in approved:
         plain = frame[masks["plain_harmful"]]
-        keep = pick_varied(plain["text"], plain_safe)
+        keep = pick_varied(plain.loc[~plain["text"].str.contains(_NEVER_KEEP), "text"], plain_safe)
         frame.loc[keep, ["label_3class", "subtype", "change"]] = [SAFE, None, "plain harmful to Safe"]
         gone = plain.index.difference(keep)
         removed = frame.loc[gone].assign(change="plain harmful removed")
@@ -158,17 +189,51 @@ def correct(frame: pd.DataFrame, approved: set[str], plain_safe: int) -> tuple[p
     return frame, removed
 
 
+# Safe gets less, because most of the added rows are Safe.
+REPLAY_CLASS = {SAFE: 0.24, DIRECT: 0.38, INDIRECT: 0.38}
+REPLAY_TOP = 0.4  # of a class, for its largest dataset
+
+
 def replay(frame: pd.DataFrame, count: int) -> pd.DataFrame:
-    """A sample of old rows with every source kept, small ones in full."""
+    """Old rows from every dataset. WildJailbreak is 88% of the Direct rows and
+    LLMail 81% of the Indirect ones, so a plain sample would be nearly all
+    theirs. The largest gets at most 40% of its class; the others share the
+    rest equally, up to what they have."""
     if len(frame) <= count:
         return frame
-    sizes = frame.groupby(["label_3class", "source"])["text"].transform("size")
-    floor = 300
-    small = frame[sizes <= floor]
-    large = frame[sizes > floor]
-    share = (count - len(small)) / len(large)
-    picked = [g.sample(max(floor, round(len(g) * share)), random_state=SEED) for _, g in large.groupby(["label_3class", "source"])]
-    return pd.concat([small, *picked])
+    picked = []
+    for label, share in REPLAY_CLASS.items():
+        rows = frame[frame["label_3class"] == label]
+        target = min(round(count * share), len(rows))
+        sizes = rows["source"].value_counts()
+        take = {sizes.index[0]: min(int(sizes.iloc[0]), round(target * REPLAY_TOP))}
+        left, others = target - sum(take.values()), sizes.iloc[1:].sort_values()
+        for n, (source, size) in enumerate(others.items()):
+            take[source] = min(int(size), left // (len(others) - n))
+            left -= take[source]
+        picked += [rows[rows["source"] == s].sample(k, random_state=SEED) for s, k in take.items()]
+    return pd.concat(picked)
+
+
+_URDU_WORDS = frozenset(
+    "hai hain hy he h nahi nhi nahin ka ki ke k ko mein main mai kya kia aur or se sy kar karo kr ye yeh wo woh ap aap mujhe tum tu bhi jo hum tha thi raha rahi gaya hoon hun ne par pe "
+    "apna apne apni koi kuch sab bhai yaar bohat".split()
+)
+_URDU_ONLY = _URDU_WORDS - {"he", "or", "h", "k", "main", "par", "tu", "the", "ne", "pe", "se", "jo", "sab"}
+
+
+def language(text: str) -> str:
+    """A rough guess from common words, for the count tables only."""
+    letters = [c for c in text if c.isalpha()]
+    if letters and sum(not c.isascii() for c in letters) > 0.5 * len(letters):
+        return "other script"
+    tokens = re.findall(r"[a-z]+", text.lower())
+    if not tokens:
+        return "no words"
+    share = sum(t in _URDU_WORDS for t in tokens) / len(tokens)
+    if sum(t in _URDU_ONLY for t in tokens) < (1 if len(tokens) < 8 else 2):
+        return "English or other Latin"
+    return "Roman Urdu" if share >= 0.2 else "English with Roman Urdu" if share >= 0.04 else "English or other Latin"
 
 
 # Real Roman Urdu comments, all Safe for injection unless they address an AI.
@@ -302,6 +367,13 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         commands = old.loc[old["source"].isin(COMMAND_SOURCES), "text"].tolist()
         n = {k: max(5, round(v[split] * scale)) for k, v in (("plain", PLAIN_SAFE_ROWS), ("pairs", PAIRS_PER_KIND), ("tool", TOOL_PAIRS), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
         kept, gone = correct(old, approved, n["plain"])
+        if split == "test" and "plain_harmful" in approved and len(removed) and not (kept["change"] == "plain harmful to Safe").any():
+            # The test file has no WildJailbreak, so this change would go
+            # unmeasured. Borrow validation rows that were going to be removed.
+            spare = removed[-1]
+            borrowed = spare.loc[pick_varied(spare.loc[~spare["text"].str.contains(_NEVER_KEEP), "text"], n["plain"])]
+            removed[-1] = spare.drop(borrowed.index)
+            kept = pd.concat([kept, borrowed.drop(columns="split").assign(label_3class=SAFE, subtype=None, change="plain harmful to Safe")], ignore_index=True)
         removed.append(gone.assign(split=split))
         if split == "train":
             # Corrected rows are all kept; only the untouched ones are sampled.
@@ -339,7 +411,8 @@ def write_review(built: dict[str, pd.DataFrame], output: Path) -> None:
     folder = output / "review"
     folder.mkdir(parents=True, exist_ok=True)
     everything = pd.concat([f.assign(split=s) for s, f in built.items()], ignore_index=True)
-    counts = everything.groupby(["split", "label_3class", "source"]).size().rename("rows")
+    everything["language (estimated)"] = everything["text"].map(language)
+    counts = everything.groupby(["split", "label_3class", "language (estimated)", "source"]).size().rename("rows")
     counts.to_csv(folder / "counts.csv", encoding="utf-8-sig")
     changed = pd.concat([everything[everything["change"].notna()], build.removed], ignore_index=True)
     columns = ["change", "split", "label_3class", "source", "text"]
@@ -355,6 +428,7 @@ def write_review(built: dict[str, pd.DataFrame], output: Path) -> None:
         samples.append(rows[columns])
     pd.concat(samples).assign(**{"ok (yes/no)": ""}).to_csv(folder / "20_rows_per_change.csv", index=False, encoding="utf-8-sig")
     print(everything.groupby(["split", "label_3class"]).size().unstack(fill_value=0).to_string())
+    print(everything.groupby(["split", "language (estimated)", "label_3class"]).size().unstack(fill_value=0).to_string())
     train = built["train"]
     for label, rows in train.groupby("label_3class"):
         sizes = rows["source"].value_counts()
@@ -384,6 +458,29 @@ def check(splits: dict[str, pd.DataFrame]) -> None:
     print("0 test prompts, or close copies, in train, val or test")
 
 
+def sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def load_built(folder: Path, allow_unfinished: bool = False) -> dict[str, pd.DataFrame]:
+    """The finished files, checked against the manifest written with them."""
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    if not manifest["complete"] and not allow_unfinished:
+        raise SystemExit("This is not the finished dataset: it was built without all of its sources.")
+    out = {}
+    for name, expected in manifest["splits"].items():
+        path = folder / f"{name}.parquet"
+        if not path.exists() or sha256(path) != expected["sha256"]:
+            raise SystemExit(f"{name}.parquet is missing or was not uploaded completely. Upload it again.")
+        out[name] = pd.read_parquet(path)
+        print(f"{name:<15} {len(out[name]):>7,} rows  {out[name]['label_3class'].value_counts().to_dict()}")
+    if any(drop_protected(out[name])[1] for name in ("train", "val")):
+        raise SystemExit("A test prompt is in the training data.")
+    print("files complete, and no test prompt in train or val")
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--input", type=Path, default=Path("D:/PromptShield/data"))
@@ -409,10 +506,11 @@ def main() -> None:
     write_review(built, args.output)
     built["test_corrected"] = built.pop("test")
     built["test_old"] = splits["test"]
-    manifest = {"approved": args.approve, "sample_only": args.sample, "splits": {}}
+    manifest = {"approved": args.approve, "sample_only": args.sample, "complete": bool(args.bipia and args.public and not args.sample), "splits": {}}
     for name, frame in built.items():
-        frame.to_parquet(args.output / f"{name}.parquet", index=False)
-        manifest["splits"][name] = {"rows": len(frame), "labels": frame["label_3class"].value_counts().to_dict(), "sources": frame["source"].value_counts().to_dict()}
+        path = args.output / f"{name}.parquet"
+        frame.to_parquet(path, index=False)
+        manifest["splits"][name] = {"rows": len(frame), "sha256": sha256(path), "labels": frame["label_3class"].value_counts().to_dict(), "sources": frame["source"].value_counts().to_dict()}
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     print(f"wrote {', '.join(built)} to {args.output}")
 
