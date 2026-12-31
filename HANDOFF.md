@@ -49,9 +49,9 @@ Keep it for rolling back.
 | `config.json` | 803 | `4809f59a7279140a3b13d38275c8a897ba7e96fa311bc7cf517e0113e2e10931` |
 | `tokenizer_config.json` | 351 | `e1c2a61a99bda00f6c55303a210b30e2f92dcf8b555e215812e2eb583e177ffd` |
 
-### Harmful-content model v2: optional, does not exist yet
+### Harmful-content model v2: optional, not on the laptop yet
 
-It is still training, and it may turn out that no model is good enough. **Do not switch it on until this table is filled in.**
+Training has finished on Colab. No model passed our limits (section 9). The only option left open is `e5-small_3e-05` for illegal requests, as a Beta. **Do not switch it on until this table is filled in.**
 
 | File | Bytes | SHA-256 |
 |---|---|---|
@@ -73,7 +73,8 @@ New on this branch:
 | `HARMFUL_CONTENT_ENABLED` | off | The harmful-content rules (threats and self-harm). |
 | `HARMFUL_MODEL_ENABLED` | off | The optional v2 model. Needs the setting above too. |
 | `HARMFUL_MODEL_PATH` | empty | Folder of the v2 model. |
-| `HARMFUL_MODEL_USE` | `self_harm` | `self_harm`, or `all` for every harmful category. The model must have passed for the one you choose. |
+| `HARMFUL_MODEL_USE` | `self_harm` | `self_harm`, `illegal`, or `all` for every harmful category. The model must have passed for the one you choose. |
+| `HARMFUL_MODEL_BETA` | off | For `illegal` only: accepts a model that catches less than 90% but keeps the 10% false-alarm limit. |
 | `HARMFUL_MODEL_TIMEOUT_MS` | 500 | After this the rules decide alone. |
 
 Already in use and unchanged: `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES`, `CORS_ORIGINS`, `PROMPTSHIELD_MODEL_PATH`, `PROMPTSHIELD_SUBTYPE_MODEL_PATH`, plus those in `phase5/ENVIRONMENT.md`. Settings are read once, so restart or redeploy after a change.
@@ -149,13 +150,33 @@ Use a new test account. Do not paste real personal messages.
 
 ## 9. Switching on the v2 model
 
-**Not done yet.** First on the development laptop, and on the live site only after that works. The steps use e5-small as the example, because it is leading. They are the same for any other model.
+**Not done yet.** First on the development laptop, and on the live site only after that works. The steps use e5-small, the best model so far.
+
+**No model passed.** `e5-small_3e-05` on the validation rows, with at most 10% false alarms in every harmless source (figures from the Colab run):
+
+| Use | Caught | Needed | Result |
+|---|---|---|---|
+| `all` | 40.6% | 90% | failed, cannot be switched on |
+| `self_harm` | 80.2% | 90% | failed, cannot be switched on |
+| `illegal` | 88.2% | 90% | **failed, allowed only as a Beta** |
+
+**TF-IDF does as well for `illegal`.** On the same rows it caught 89.1% within the same false-alarm limit, so e5-small did not beat it, which was our condition for using a larger model. TF-IDF is also about 25 MB and uses about 650 MB less memory (section 6), but it needs `scikit-learn` and `joblib` on the live site (section 2). The team has to choose one before step 1. To use TF-IDF, take `model.joblib` and `results.json` from `runs/tfidf` in step 4, and set `RUN = "tfidf"` in the test cell.
+
+**What the illegal-only Beta means**
+
+- It missed our 90% limit. It is used because it adds something the rules do not have, not because it is good enough. Do not say that it passed.
+- It misses about 1 in 8 illegal requests in the validation rows, and up to 1 in 10 harmless texts from some sources may be flagged.
+- The 88.2% comes from one dataset only (`aegis2`, 212 requests). Other wordings may do worse. Only the test rows (step 2) can say more, and they come from the same dataset.
+- Only the illegal score decides, and the category shown is always "Illegal activity". A threat that the rules miss could be shown under that name.
+- The rules for threats and self-harm run first and are unchanged. Roman Urdu never reaches the model. The support note still appears.
+- The page says "Beta: can be wrong" on these results.
+- `HARMFUL_MODEL_BETA` works for `illegal` only. It never accepts a model that broke the false-alarm limit.
 
 **Before you start**
 
-1. In Colab, run `ml/notebooks/strict_cutoffs_cell.py` on the validation rows. It must print `PASS` for the model and for the use you want: every harmless source at 10% false alarms or less, and at least 90% caught.
-2. Check that model once on the test rows, with the same strict cut-off. The test cell in the notebook uses the older cut-offs, so do not use it for this.
-3. If it did not pass, stop here and keep the rules. The backend refuses a model that did not pass.
+1. In Colab, run `ml/notebooks/strict_cutoffs_cell.py` on the validation rows. It must print `PASS` for the model and for the use you want: every harmless source at 10% false alarms or less, and at least 90% caught. For `illegal`, `BETA ONLY` means that it kept the false-alarm limit but caught less than 90%. A `strict_cutoffs.json` made before `illegal` was added must be made again.
+2. Run `ml/notebooks/strict_test_cell.py` in the same session. It checks one model and one use on the test rows, once, with the same cut-off, and saves `strict_test.json`. Do not use section 5 of the notebook for this: it has the older cut-offs. The backend does not read this result, so **a person must**: if any source has more than 10% false alarms, do not switch it on.
+3. If it says `FAIL` on validation, stop here and keep the rules. The backend refuses that model.
 
 **Copy the files**
 
@@ -180,6 +201,15 @@ HARMFUL_MODEL_PATH=D:/PromptShield/models/harmful_v2
 HARMFUL_MODEL_USE=self_harm
 HARMFUL_MODEL_TIMEOUT_MS=500
 ```
+
+For **illegal requests only, as a Beta**, use these two lines in place of the `HARMFUL_MODEL_USE` line:
+
+```
+HARMFUL_MODEL_USE=illegal
+HARMFUL_MODEL_BETA=true
+```
+
+The log then says `accepted as Beta for illegal`, with the share it caught.
 
 For **all harmful content**, change one line: `HARMFUL_MODEL_USE=all`. Each use has its own cut-off and must pass on its own.
 

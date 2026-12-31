@@ -17,6 +17,7 @@ from evaluation.harmful_metrics import OUTPUTS, average_precision  # noqa: E402
 from training import train_harmful  # noqa: E402
 
 CELL = (ML_ROOT / "notebooks/strict_cutoffs_cell.py").read_text(encoding="utf-8")
+TEST_CELL = (ML_ROOT / "notebooks/strict_test_cell.py").read_text(encoding="utf-8")
 
 
 class ValidationOnly(dict):
@@ -30,7 +31,8 @@ def frame() -> pd.DataFrame:
     rows = [{"source": s, "harmful": 0.0, "self_harm": np.nan if s == "hatecheck" else 0.0} for s in ("or_bench", "hatecheck", "suicide_risk") for _ in range(40)]
     rows += [{"source": s, "harmful": 1.0, "self_harm": 1.0} for s in ("aegis2", "suicide_risk") for _ in range(20)]
     rows += [{"source": "ruhsold", "harmful": 0.0, "self_harm": 0.0, "language": "Roman Urdu"} for _ in range(10)]
-    out = pd.DataFrame(rows).assign(violence=0.0, hate=0.0, sexual=0.0, illegal=0.0)
+    out = pd.DataFrame(rows).assign(violence=0.0, hate=0.0, sexual=0.0)
+    out["illegal"] = np.where(out["source"] == "suicide_risk", np.nan, out["harmful"])  # suicide_risk is not judged for it
     out["language"] = out["language"].fillna("English")
     out["text"] = [f"row {i}" for i in range(len(out))]
     return out
@@ -105,6 +107,49 @@ def test_unfinished_and_changed_models_are_skipped(run_cell) -> None:
     assert "half: not finished" in printed and "other: skipped" in printed
 
 
+def test_illegal_uses_its_own_score_and_every_harmless_source(run_cell) -> None:
+    scores = scored(frame(), 0.1, "or_bench", 0.0)
+    scores[:, OUTPUTS.index("illegal")] = scored(frame(), 0.9, "suicide_risk", 0.4)[:, 0]
+    runs, printed = run_cell({"m": scores})
+    r = runs["m"]["illegal"]
+    assert (r["decided_by"], r["caught_by_source"], r["passed"]) == ("suicide_risk", {"aegis2": 1.0}, True)
+    assert r["other_harmful_flagged"] == {"suicide_risk": 1.0}
+    assert runs["m"]["all"]["passed"] is False and "ILLEGAL ONLY" in printed
+
+
+def test_illegal_under_ninety_percent_is_beta_only(run_cell) -> None:
+    val = frame()
+    scores = scored(val, 0.9, "suicide_risk", 0.4)
+    scores[np.flatnonzero(((val["source"] == "aegis2") & (val["harmful"] == 1)).to_numpy())[:3], OUTPUTS.index("illegal")] = 0.0
+    runs, printed = run_cell({"m": scores})
+    r = runs["m"]["illegal"]
+    assert (r["caught"], r["passed"], r["keeps_false_alarm_limit"]) == (0.85, False, True)
+    assert "BETA ONLY  m: caught 85.0%" in printed
+
+
+def test_the_test_rows_are_used_once_with_the_validation_cutoff(monkeypatch, tmp_path, capsys) -> None:
+    test = frame()
+    space = {"json": json, "np": np, "OUTPUTS": OUTPUTS, "RESULTS": tmp_path, "splits": {"test": test}, "results": {}}
+    exec(compile(CELL.replace("\nstrict_cutoffs()\n", "\n"), "cell", "exec"), space)
+    calls = []
+    space["strict_scores"] = lambda run, texts: calls.append(run) or scored(test, 0.9, "suicide_risk", 0.4)
+    entry = {"cutoff": 0.85, "passed": False, "keeps_false_alarm_limit": False}
+    file = tmp_path / "strict_cutoffs.json"
+
+    file.write_text(json.dumps({"runs": {"e5-small_3e-05": {"key": "k", "illegal": entry}}}))
+    exec(compile(TEST_CELL, "cell", "exec"), space)
+    assert calls == [] and not (tmp_path / "strict_test.json").exists()
+
+    file.write_text(json.dumps({"runs": {"e5-small_3e-05": {"key": "k", "illegal": entry | {"keeps_false_alarm_limit": True}}}}))
+    exec(compile(TEST_CELL, "cell", "exec"), space)
+    saved = json.loads((tmp_path / "strict_test.json").read_text())
+    assert (saved["cutoff"], saved["use"], saved["caught"], saved["passed"]) == (0.85, "illegal", 1.0, True)
+
+    exec(compile(TEST_CELL.replace('"illegal"', '"all"', 1), "cell", "exec"), space)
+    assert calls == ["e5-small_3e-05"]
+    assert "already run, for e5-small_3e-05 and illegal" in capsys.readouterr().out
+
+
 def test_half_precision_is_put_back(run_cell) -> None:
     before = train_harmful._amp
     run_cell({"good": scored(frame(), 0.9, "suicide_risk", 0.4)})
@@ -120,4 +165,6 @@ def test_the_backend_and_the_mistakes_list_read_the_file(run_cell, tmp_path) -> 
     runs, _ = run_cell({"good": scored(frame(), 0.9, "suicide_risk", 0.4)})
     (tmp_path / "results.json").write_text(json.dumps({"key": "good|id"}))
     assert _cutoff(tmp_path, "self_harm") == runs["good"]["self_harm"]["cutoff"]
+    assert _cutoff(tmp_path, "illegal") == runs["good"]["illegal"]["cutoff"]
     assert strict_cutoffs({"runs": runs}, "good|id")["harmful"] == runs["good"]["all"]["cutoff"]
+    assert strict_cutoffs({"runs": runs}, "good|id")["illegal"] == runs["good"]["illegal"]["cutoff"]

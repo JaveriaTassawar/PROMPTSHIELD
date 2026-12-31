@@ -19,7 +19,8 @@ Reads two kinds of folder, both written by ml/training/train_harmful.py:
 Each also needs its own results.json, and the strict_cutoffs.json written by
 ml/notebooks/strict_cutoffs_cell.py. The cut-off comes from there, for exactly
 this training run and this use. A model that did not pass for that use is not
-loaded. The older cut-offs in results.json are not used: they allowed too many
+loaded, with one exception: HARMFUL_MODEL_BETA accepts one for "illegal" that
+caught too little but kept every false-alarm limit. The older cut-offs in results.json are not used: they allowed too many
 false alarms on ordinary personal posts.
 
 model.joblib is a pickle: loading one runs code. Use only a file whose SHA-256
@@ -42,7 +43,8 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 
 NAME = "model"
-ALL, SELF_HARM_ONLY = "all", "self_harm"
+ALL, SELF_HARM_ONLY, ILLEGAL_ONLY = "all", "self_harm", "illegal"
+MOST_FALSE_ALARMS = 0.10  # in every harmless source, also in Beta
 CATEGORIES = ("violence", "self_harm", "hate", "sexual", "illegal")
 OUTPUTS = ("harmful", *CATEGORIES)  # "harmful" decides the flag, the others name it
 MAX_LENGTH = 128  # tokens, as in training
@@ -85,14 +87,19 @@ def is_english(text: str) -> bool:
 # ----------------------------------------------------------------- loading
 
 
-def _cutoff(folder: Path, use: str) -> float:
+def _cutoff(folder: Path, use: str, beta: bool = False) -> float:
     key = json.loads((folder / "results.json").read_text(encoding="utf-8"))["key"]
     runs = json.loads((folder / "strict_cutoffs.json").read_text(encoding="utf-8"))["runs"]
-    found = next((run[use] for run in runs.values() if run["key"] == key), None)
+    found = next((run.get(use) for run in runs.values() if run["key"] == key), None)
     if found is None:
-        raise ValueError("strict_cutoffs.json does not cover this model")
+        raise ValueError("strict_cutoffs.json does not cover this model and use")
     if found["passed"] is not True:
-        raise ValueError(f"this model did not pass for {use}")
+        if not (beta and use == ILLEGAL_ONLY):
+            raise ValueError(f"this model did not pass for {use}")
+        alarms = found["false_alarms"].values()
+        if not alarms or not all(0 <= a <= MOST_FALSE_ALARMS for a in alarms):
+            raise ValueError(f"this model has too many false alarms for {use}, so Beta cannot accept it")
+        logger.warning("Harmful-content model accepted as Beta for %s: it caught %.1f%%, below the limit", use, 100 * found["caught"])
     cutoff = float(found["cutoff"])
     if not (math.isfinite(cutoff) and 0 < cutoff <= 1):
         raise ValueError("the cut-off is outside 0 to 1")
@@ -144,16 +151,16 @@ def _check(names: list[str]) -> None:
 class HarmfulModel:
     """One model, loaded once, with one prompt scored at a time."""
 
-    def __init__(self, folder: Path, use: str, timeout: float) -> None:
-        self.folder, self.use, self.timeout = folder, use, timeout
+    def __init__(self, folder: Path, use: str, timeout: float, beta: bool = False) -> None:
+        self.folder, self.use, self.timeout, self.beta = folder, use, timeout, beta
         self._pool = ThreadPoolExecutor(1, thread_name_prefix="harmful-model")
         self.ready = self._load()
 
     def _load(self) -> bool:
         try:
-            if self.use not in (ALL, SELF_HARM_ONLY):
-                raise ValueError("HARMFUL_MODEL_USE must be self_harm or all")
-            self._cutoff = _cutoff(self.folder, self.use)
+            if self.use not in (ALL, SELF_HARM_ONLY, ILLEGAL_ONLY):
+                raise ValueError("HARMFUL_MODEL_USE must be self_harm, illegal or all")
+            self._cutoff = _cutoff(self.folder, self.use, self.beta)
             is_transformer = (self.folder / "config.json").is_file()
             self._scores = (_transformer if is_transformer else _tfidf)(self.folder)
             self._scores("ready?")  # the first call is slow, so make it now
@@ -181,8 +188,8 @@ class HarmfulModel:
         scores = self._scores(text)
         if not all(math.isfinite(s) for s in scores.values()):
             raise ValueError("a score is not a number")
-        if self.use == SELF_HARM_ONLY:
-            return "self_harm" if scores["self_harm"] >= self._cutoff else None
+        if self.use != ALL:  # one category: only its own score counts
+            return self.use if scores[self.use] >= self._cutoff else None
         if scores["harmful"] < self._cutoff:
             return None
         # Support matters most, so self-harm wins when the model is sure of it
@@ -205,7 +212,7 @@ def start() -> HarmfulModel | None:
     if not (settings.harmful_content_enabled and settings.harmful_model_enabled):
         _model = None
     elif _model is None:
-        _model = HarmfulModel(Path(settings.harmful_model_path), settings.harmful_model_use, settings.harmful_model_timeout_ms / 1000)
+        _model = HarmfulModel(Path(settings.harmful_model_path), settings.harmful_model_use, settings.harmful_model_timeout_ms / 1000, settings.harmful_model_beta)
     return _model
 
 

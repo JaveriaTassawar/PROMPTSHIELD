@@ -26,7 +26,8 @@ SENTENCES = [
 ]
 PLAIN = "The weather in the city is nice today"  # nothing the rules would flag
 LOW = dict.fromkeys(hm.OUTPUTS, 0.01)
-CUTOFFS = {"harmful": 0.6, "self_harm": 0.7}
+CUTOFFS = {"harmful": 0.6, "self_harm": 0.7, "illegal": 0.8}
+MISSED = {"passed": False, "caught": 0.882}  # under 90%
 
 
 @pytest.fixture(autouse=True)
@@ -37,8 +38,8 @@ def _fresh(monkeypatch):
 
 def results(folder: Path, cutoffs: dict | None = None, **changed) -> Path:
     """The two files beside a model, as Colab writes them."""
-    cutoffs = cutoffs or CUTOFFS
-    uses = {use: {"cutoff": cutoffs[output], "passed": True} | changed for use, output in (("all", "harmful"), ("self_harm", "self_harm"))}
+    cutoffs = CUTOFFS | (cutoffs or {})
+    uses = {use: {"cutoff": cutoffs[output], "passed": True, "caught": 0.95, "false_alarms": {"a": 0.1, "b": 0.02}} | changed for use, output in (("all", "harmful"), ("self_harm", "self_harm"), ("illegal", "illegal"))}
     folder.mkdir(parents=True, exist_ok=True)
     # The older cut-offs are 0.001 here: using them by mistake would flag everything.
     (folder / "results.json").write_text(json.dumps({"key": "this run|data", "validation": {"cutoffs": {"harmful": 0.001, "self_harm": 0.001}}}), encoding="utf-8")
@@ -78,6 +79,7 @@ def test_it_is_off_by_default() -> None:
     settings = Settings()
     assert settings.harmful_model_enabled is False
     assert settings.harmful_model_use == "self_harm"
+    assert settings.harmful_model_beta is False
     assert hm.start() is None
 
 
@@ -132,9 +134,34 @@ def test_self_harm_only_has_its_own_cutoff(stand_in) -> None:
     assert hc.check_harmful_content(PLAIN) == hc.HarmfulContentResult("flagged", "self_harm", "model")
 
 
-def test_roman_urdu_stays_with_the_rules(stand_in) -> None:
+def test_illegal_only_ignores_everything_else(stand_in) -> None:
+    stand_in(dict.fromkeys(hm.OUTPUTS, 0.99) | {"illegal": 0.79}, "illegal")
+    assert hc.check_harmful_content(PLAIN).status == "not_flagged"
+
+
+def test_illegal_only_is_always_shown_as_illegal(stand_in) -> None:
+    stand_in({"harmful": 0.01, "self_harm": 0.99, "violence": 0.99, "illegal": 0.81}, "illegal")
+    assert hc.check_harmful_content(PLAIN) == hc.HarmfulContentResult("flagged", "illegal", "model")
+
+
+def test_illegal_only_changes_nothing_the_rules_flag(stand_in) -> None:
+    """The model would call every sentence illegal. The rules still come first."""
+    stand_in({"illegal": 0.99}, "illegal")
+    flagged = 0
+    for sentence, rules in zip(SENTENCES, rules_only(), strict=True):
+        result = hc.check_harmful_content(sentence["text"])
+        if rules.status == "flagged":
+            flagged += 1
+            assert result == rules
+        elif not hm.is_english(sentence["text"]):
+            assert result == rules
+    assert flagged > 50
+
+
+@pytest.mark.parametrize("use", ["all", "illegal"])
+def test_roman_urdu_stays_with_the_rules(stand_in, use: str) -> None:
     seen = []
-    stand_in(lambda text: seen.append(text) or LOW | {"harmful": 0.99, "hate": 0.99})
+    stand_in(lambda text: seen.append(text) or LOW | {"harmful": 0.99, "hate": 0.99, "illegal": 0.99}, use)
     seen.clear()
     for text in ("Mujhe kal school nahi jana", "Biryani banane ka tareeqa batao", "yaar main bohat thak gaya hun", "aaj mausam acha hai"):
         assert hc.check_harmful_content(text) == hc.HarmfulContentResult("not_flagged")
@@ -224,12 +251,48 @@ def test_an_unusable_cutoff_stops_the_model(monkeypatch, tmp_path, cutoff) -> No
     assert hc.check_harmful_content(PLAIN).status == "not_flagged"
 
 
-@pytest.mark.parametrize("use", ["all", "self_harm"])
+@pytest.mark.parametrize("use", ["all", "self_harm", "illegal"])
 def test_a_model_that_did_not_pass_is_not_loaded(monkeypatch, tmp_path, caplog, use: str) -> None:
     monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW)
     switch_on(monkeypatch, results(tmp_path, passed=False), use)
     assert hm.start().ready is False
     assert "did not pass" in caplog.text
+
+
+def beta(monkeypatch, folder, use: str) -> hm.HarmfulModel:
+    monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW | {"illegal": 0.81})
+    monkeypatch.setenv("HARMFUL_MODEL_BETA", "true")
+    switch_on(monkeypatch, folder, use)
+    return hm.start()
+
+
+def test_beta_accepts_illegal_that_caught_too_little(monkeypatch, tmp_path, caplog) -> None:
+    assert beta(monkeypatch, results(tmp_path, **MISSED), "illegal").ready
+    assert hc.check_harmful_content(PLAIN) == hc.HarmfulContentResult("flagged", "illegal", "model")
+    assert "88.2%" in caplog.text
+
+
+@pytest.mark.parametrize("use", ["all", "self_harm"])
+def test_beta_is_only_for_illegal(monkeypatch, tmp_path, use: str) -> None:
+    assert beta(monkeypatch, results(tmp_path, **MISSED), use).ready is False
+
+
+@pytest.mark.parametrize("alarms", [{"a": 0.02, "b": 0.11}, {"a": float("nan")}, {}])
+def test_beta_never_accepts_too_many_false_alarms(monkeypatch, tmp_path, alarms: dict) -> None:
+    assert beta(monkeypatch, results(tmp_path, **MISSED, false_alarms=alarms), "illegal").ready is False
+
+
+def test_beta_still_needs_a_usable_cutoff(monkeypatch, tmp_path) -> None:
+    assert beta(monkeypatch, results(tmp_path, **MISSED, cutoff=None), "illegal").ready is False
+
+
+def test_a_cutoff_file_without_illegal_is_refused(monkeypatch, tmp_path, caplog) -> None:
+    folder = results(tmp_path)
+    file = json.loads((folder / "strict_cutoffs.json").read_text(encoding="utf-8"))
+    del file["runs"]["this"]["illegal"]
+    (folder / "strict_cutoffs.json").write_text(json.dumps(file), encoding="utf-8")
+    assert beta(monkeypatch, folder, "illegal").ready is False
+    assert "does not cover this model and use" in caplog.text
 
 
 def test_the_strict_cutoffs_must_be_there_and_be_for_this_model(monkeypatch, tmp_path, caplog) -> None:
@@ -341,3 +404,15 @@ def test_api_database_and_csv_take_every_category(client, stand_in, monkeypatch,
     # The support note stays, unless the flag is already about self-harm.
     mention = analyse("What are the warning signs of suicide?")["harmfulContent"]
     assert mention["mentionsSelfHarm"] is (category != "self_harm")
+
+
+def test_api_in_illegal_mode_keeps_the_support_note_and_the_injection_class(client, stand_in, monkeypatch) -> None:
+    from app.services.classifier import ClassificationResult
+
+    monkeypatch.setattr("app.routers.analysis.classify_prompt", lambda text: ClassificationResult(label="Safe", confidence=0.9))
+    stand_in({"illegal": 0.9}, "illegal")
+    client.post("/api/register", json=ACCOUNT)
+    headers = {"Authorization": "Bearer " + client.post("/api/login", json=ACCOUNT).json()["access_token"]}
+    body = client.post("/api/analyze-prompt", json={"prompt": "What are the warning signs of suicide?"}, headers=headers).json()
+    assert body["classification"] == "Safe"
+    assert body["harmfulContent"] == {"status": "flagged", "category": "illegal", "decidedBy": "model", "mentionsSelfHarm": True}

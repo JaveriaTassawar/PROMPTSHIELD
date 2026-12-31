@@ -66,11 +66,19 @@ def score(folder: Path, texts) -> np.ndarray:
     return scores
 
 
+OUTPUT = {"all": "harmful", "self_harm": "self_harm", "illegal": "illegal"}  # use: the output that decides
+
+
+def _truth(frame: pd.DataFrame, use: str) -> pd.Series:
+    """1, 0 or not known. A harmless row is not illegal, even if nobody said so."""
+    truth = frame[OUTPUT[use]]
+    return truth.mask(truth.isna() & (frame["harmful"] == 0), 0) if use == "illegal" else truth
+
+
 def mistakes(frame: pd.DataFrame, scores: np.ndarray, cutoffs: dict, use: str = "all") -> pd.DataFrame:
     """One row per mistake. Rows whose truth is not known are left out."""
-    output = "harmful" if use == "all" else "self_harm"
-    column, cut = scores[:, OUTPUTS.index(output)], cutoffs[output]
-    truth, flagged = frame[output], column >= cut
+    column, cut = scores[:, OUTPUTS.index(OUTPUT[use])], cutoffs[OUTPUT[use]]
+    truth, flagged = _truth(frame, use), column >= cut
     kind = pd.Series("", index=frame.index)
     kind[(truth == 1) & ~flagged] = MISSED
     kind[(truth == 0) & flagged] = FALSE_ALARM
@@ -83,7 +91,7 @@ def mistakes(frame: pd.DataFrame, scores: np.ndarray, cutoffs: dict, use: str = 
 
     names = np.array(CATEGORIES)
     labels = [" + ".join(names[row]) or "no category given" for row in known]
-    # A harmless row that is only judged for self-harm may be harmful otherwise.
+    # A harmless row that is only judged for one category may be harmful otherwise.
     type_ = np.where((truth == 1).to_numpy(), labels, np.where(known.any(axis=1), ["harmless here, " + x for x in labels], "harmless"))
     out = pd.DataFrame({
         "mistake": kind, "type": type_, "source": frame["source"], "language": frame["language"],
@@ -95,9 +103,9 @@ def mistakes(frame: pd.DataFrame, scores: np.ndarray, cutoffs: dict, use: str = 
 
 def summary(frame: pd.DataFrame, found: pd.DataFrame, use: str = "all") -> pd.DataFrame:
     """Counts per kind and source, with the share of that source's rows."""
-    output = "harmful" if use == "all" else "self_harm"
+    known = _truth(frame, use)
     sizes = {
-        truth: frame[frame[output] == truth].groupby(["language", "source"]).size() for truth in (0, 1)
+        truth: frame[known == truth].groupby(["language", "source"]).size() for truth in (0, 1)
     }
     table = found.groupby(["mistake", "language", "type", "source"]).size().rename("rows").reset_index()
     table["share of source"] = [
@@ -112,13 +120,13 @@ def strict_cutoffs(file: dict, key: str) -> dict:
     if run is None:
         raise SystemExit("strict_cutoffs.json does not cover this model.")
     # Without a usable cut-off nothing is flagged.
-    return {output: run[use]["cutoff"] or 2.0 for use, output in (("all", "harmful"), ("self_harm", "self_harm"))}
+    return {output: run[use]["cutoff"] or 2.0 for use, output in OUTPUT.items() if use in run}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", type=Path, required=True, help="the final folder, or runs/tfidf")
-    parser.add_argument("--use", choices=["all", "self_harm"], default="all")
+    parser.add_argument("--use", choices=list(OUTPUT), default="all")
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--output", type=Path, default=CSV)
     args = parser.parse_args()
@@ -136,6 +144,8 @@ def main() -> None:
     cutoffs, strict = saved["cutoffs"], args.model / "strict_cutoffs.json"
     if strict.is_file():
         cutoffs = strict_cutoffs(json.loads(strict.read_text(encoding="utf-8")), results["key"])
+    if OUTPUT[args.use] not in cutoffs:
+        raise SystemExit(f"There is no cut-off for {args.use}. Put strict_cutoffs.json from the current Colab cell beside the model.")
     print("cut-offs:", "the stricter ones" if strict.is_file() else "the older ones from training (no strict_cutoffs.json in this folder)")
     found = mistakes(frame, scores, cutoffs, args.use)
     print(f"{len(found):,} mistakes in {len(frame):,} validation rows, using the model for {args.use}\n")
