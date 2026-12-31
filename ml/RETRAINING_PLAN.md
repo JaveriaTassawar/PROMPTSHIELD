@@ -42,7 +42,7 @@ correct for injection, and only the harmful-content check can warn about it.
 | Roman Urdu mental health (MIT), Roman Urdu toxic (CC BY 4.0), RUHSOLD (MIT), Civil Comments (CC0) | Harmful content | Only through `team_harmful_check.csv`, and only rows a person has checked |
 
 In training, no dataset is more than half of an injection class, of the
-self-harm rows or of the harmless rows. Violence, sexual and illegal content
+self-harm, hate or harmless rows. Violence, sexual and illegal content
 still come almost only from Aegis, because nothing else covers them.
 
 `team_harmful_check.csv` is kept beside the data, not in Git: it holds real

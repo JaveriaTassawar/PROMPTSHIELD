@@ -190,6 +190,8 @@ def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
     drop: set = set()
     groups = {c: train[train[c] == 1] for c in CATEGORIES if c in LIMITED} | {"harmless": train[train["group"] == "clear"]}
     for name, rows in groups.items():
+        if rows.empty:
+            continue
         sizes = rows["source"].value_counts()
         top, others = sizes.index[0], int(sizes.iloc[1:].sum())
         most = int(others * MAX_SHARE / (1 - MAX_SHARE))
@@ -200,9 +202,9 @@ def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
     return train.drop(index=list(drop)).reset_index(drop=True)
 
 
-# The other categories depend on Aegis alone. Cutting it to match a handful of
+# Violence, sexual and illegal content depend on Aegis alone. Cutting it to match a handful of
 # rows from elsewhere would leave almost nothing to learn from.
-LIMITED = {"self_harm"}
+LIMITED = {"self_harm", "hate"}
 
 
 def shares(train: pd.DataFrame) -> pd.DataFrame:
