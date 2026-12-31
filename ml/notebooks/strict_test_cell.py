@@ -2,7 +2,7 @@
 # Paste into a new Colab cell and run it after strict_cutoffs_cell.py, in the
 # same session. Decide RUN and USE from the validation results first: after this
 # has run, the answer is fixed and a second run only shows the saved result.
-RUN, USE = "e5-small_3e-05", "illegal"
+RUN, USE = "tfidf", "illegal"
 
 
 def strict_test():

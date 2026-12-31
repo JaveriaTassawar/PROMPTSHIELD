@@ -43,6 +43,9 @@ from app.core.config import get_settings
 logger = logging.getLogger(__name__)
 
 NAME = "model"
+# Version 3 of the v2 training data, as named in "key" by Windows and by Colab
+# (the line ends differ). Models trained on anything older are refused.
+TRAINED_ON = {"8e9be2412c5d", "4f325973795a"}
 ALL, SELF_HARM_ONLY, ILLEGAL_ONLY = "all", "self_harm", "illegal"
 MOST_FALSE_ALARMS = 0.10  # in every harmless source, also in Beta
 CATEGORIES = ("violence", "self_harm", "hate", "sexual", "illegal")
@@ -89,6 +92,8 @@ def is_english(text: str) -> bool:
 
 def _cutoff(folder: Path, use: str, beta: bool = False) -> float:
     key = json.loads((folder / "results.json").read_text(encoding="utf-8"))["key"]
+    if not TRAINED_ON & set(key.split("|")):
+        raise ValueError("this model was not trained on version 3 of the v2 data")
     runs = json.loads((folder / "strict_cutoffs.json").read_text(encoding="utf-8"))["runs"]
     found = next((run.get(use) for run in runs.values() if run["key"] == key), None)
     if found is None:

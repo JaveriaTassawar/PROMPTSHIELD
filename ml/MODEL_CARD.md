@@ -14,13 +14,9 @@ The selected model is based on:
 
 `distilbert-base-uncased`
 
-Final selected checkpoint:
+**Model to use: `run03`** (retrained 31 December 2026). Its results, including what got worse, are in section 19.14.
 
-`run_01/checkpoint-28371`
-
-The checkpoint corresponds to Epoch 1 of the selected training run.
-
-**Update:** a retrained model, `run03`, is now used locally. Its results, including what got worse, are in section 19.14.
+The first model was `run_01/checkpoint-28371` (`run01_ck28371`), Epoch 1 of the first training run. Sections 2 to 18 describe it and are kept for comparison. Use it only for going back.
 
 ---
 
@@ -1115,9 +1111,9 @@ Task 30 evaluation tests:
 
 # 22. Model Checkpoint
 
-Selected checkpoint:
+Model to use: **`run03`**. SHA-256 of `model.safetensors`: `65033ca521db96b6dda89164f6590c708d8e26e3d72b952354ad1dc5c7d5942a`.
 
-`run_01/checkpoint-28371`
+First model, kept only for going back: `run_01/checkpoint-28371`.
 
 The trained model weights are intentionally not committed to Git because of their size.
 
@@ -1125,7 +1121,7 @@ Checkpoint storage:
 
 **Google Drive**
 
-Shareable checkpoint link:
+Shareable checkpoint link. It was made for the first model, so check that it holds a `run03` folder with the SHA-256 above before using it:
 
 https://drive.google.com/drive/folders/1FHMfwe2MEiKZoB4f2M20WVbcG7OICXrd?usp=sharing
 
@@ -1159,9 +1155,9 @@ Model:
 
 `distilbert-base-uncased`
 
-Selected checkpoint:
+Model to use: **`run03`**. SHA-256 of `model.safetensors`: `65033ca521db96b6dda89164f6590c708d8e26e3d72b952354ad1dc5c7d5942a`.
 
-`run_01/checkpoint-28371`
+First model, kept only for going back: `run_01/checkpoint-28371`.
 
 Primary task:
 

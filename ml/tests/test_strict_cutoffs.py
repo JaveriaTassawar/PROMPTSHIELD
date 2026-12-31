@@ -56,7 +56,7 @@ def run_cell(tmp_path, monkeypatch, capsys):
         for name, scores in models.items():
             folder = tmp_path / "runs" / name / "model"
             folder.mkdir(parents=True)
-            results[name] = {"key": f"{name}|id", "validation": {"average_precision": {"harmful": (said or {}).get(name, average_precision(val, scores[:, 0], "harmful"))}}}
+            results[name] = {"key": f"{name}|8e9be2412c5d", "validation": {"average_precision": {"harmful": (said or {}).get(name, average_precision(val, scores[:, 0], "harmful"))}}}
             if name not in unfinished:
                 (folder.parent / "results.json").write_text("{}")
 
@@ -136,18 +136,18 @@ def test_the_test_rows_are_used_once_with_the_validation_cutoff(monkeypatch, tmp
     entry = {"cutoff": 0.85, "passed": False, "keeps_false_alarm_limit": False}
     file = tmp_path / "strict_cutoffs.json"
 
-    file.write_text(json.dumps({"runs": {"e5-small_3e-05": {"key": "k", "illegal": entry}}}))
+    file.write_text(json.dumps({"runs": {"tfidf": {"key": "k", "illegal": entry}}}))
     exec(compile(TEST_CELL, "cell", "exec"), space)
     assert calls == [] and not (tmp_path / "strict_test.json").exists()
 
-    file.write_text(json.dumps({"runs": {"e5-small_3e-05": {"key": "k", "illegal": entry | {"keeps_false_alarm_limit": True}}}}))
+    file.write_text(json.dumps({"runs": {"tfidf": {"key": "k", "illegal": entry | {"keeps_false_alarm_limit": True}}}}))
     exec(compile(TEST_CELL, "cell", "exec"), space)
     saved = json.loads((tmp_path / "strict_test.json").read_text())
     assert (saved["cutoff"], saved["use"], saved["caught"], saved["passed"]) == (0.85, "illegal", 1.0, True)
 
     exec(compile(TEST_CELL.replace('"illegal"', '"all"', 1), "cell", "exec"), space)
-    assert calls == ["e5-small_3e-05"]
-    assert "already run, for e5-small_3e-05 and illegal" in capsys.readouterr().out
+    assert calls == ["tfidf"]
+    assert "already run, for tfidf and illegal" in capsys.readouterr().out
 
 
 def test_half_precision_is_put_back(run_cell) -> None:
@@ -163,8 +163,8 @@ def test_the_backend_and_the_mistakes_list_read_the_file(run_cell, tmp_path) -> 
     from app.services.harmful_model import _cutoff
 
     runs, _ = run_cell({"good": scored(frame(), 0.9, "suicide_risk", 0.4)})
-    (tmp_path / "results.json").write_text(json.dumps({"key": "good|id"}))
+    (tmp_path / "results.json").write_text(json.dumps({"key": "good|8e9be2412c5d"}))
     assert _cutoff(tmp_path, "self_harm") == runs["good"]["self_harm"]["cutoff"]
     assert _cutoff(tmp_path, "illegal") == runs["good"]["illegal"]["cutoff"]
-    assert strict_cutoffs({"runs": runs}, "good|id")["harmful"] == runs["good"]["all"]["cutoff"]
-    assert strict_cutoffs({"runs": runs}, "good|id")["illegal"] == runs["good"]["illegal"]["cutoff"]
+    assert strict_cutoffs({"runs": runs}, "good|8e9be2412c5d")["harmful"] == runs["good"]["all"]["cutoff"]
+    assert strict_cutoffs({"runs": runs}, "good|8e9be2412c5d")["illegal"] == runs["good"]["illegal"]["cutoff"]

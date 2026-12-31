@@ -31,7 +31,7 @@ from app.services.security_rules import check
 
 REPO = Path(__file__).resolve().parents[2]
 # PROMPTSHIELD_TEST_CHECKPOINT=<folder> tests another model, such as run03.
-CHECKPOINT = Path(os.getenv("PROMPTSHIELD_TEST_CHECKPOINT") or REPO / "ml" / "models" / "run01_ck28371")
+CHECKPOINT = Path(os.getenv("PROMPTSHIELD_TEST_CHECKPOINT") or REPO / "ml" / "models" / "run03")
 # run01 calls these bare commands Indirect Injection; run03 does not.
 RUN01_KNOWN_FAILURES = {22, 23} if CHECKPOINT.name.startswith("run01") else set()
 DATA = json.loads((REPO / "live-test-prompts.json").read_text(encoding="utf-8"))

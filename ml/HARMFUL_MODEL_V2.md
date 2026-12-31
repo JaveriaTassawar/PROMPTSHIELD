@@ -116,3 +116,16 @@ These weights and rows differ from v1's, so do not compare them with the v1 tabl
 Self-harm looks easy here, but this is partly because our own short sentences
 in training and validation share a writer. The team-checked prompts are the
 real test.
+
+## Result (1 January 2027)
+
+TF-IDF is used, for **illegal requests only and as a Beta**. No model reached 90%
+caught with the strict cut-offs (at most 10% false alarms in every harmless
+source). The figures and the limits are in `HANDOFF.md`, section 9.
+
+The choice between e5-small and TF-IDF used a rule fixed before scoring, and the
+20 sentences in `evaluation/illegal_quick_check.csv`. Sentence 14 was replaced
+once, because the first one was a close copy of a test prompt. Both models got
+the first one and its replacement right, so this did not affect the choice. The
+sentences are now blocked from training. The test rows were used once, for
+TF-IDF, and must not be used to choose again.

@@ -49,20 +49,27 @@ Keep it for rolling back.
 | `config.json` | 803 | `4809f59a7279140a3b13d38275c8a897ba7e96fa311bc7cf517e0113e2e10931` |
 | `tokenizer_config.json` | 351 | `e1c2a61a99bda00f6c55303a210b30e2f92dcf8b555e215812e2eb583e177ffd` |
 
-### Harmful-content model v2: optional, not on the laptop yet
+### harmful_v2: the harmful-content model (TF-IDF, Beta, illegal requests only)
 
-Training has finished on Colab. No model passed our limits (section 9). The only option left open is `e5-small_3e-05` for illegal requests, as a Beta. **Do not switch it on until this table is filled in.**
+On the development laptop: `D:\PromptShield\models\harmful_v2`. Trained on 1 January 2027 on version 3 of the v2 data. Optional: without it the rules work alone.
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| to be added when a model is chosen | | |
+| `model.joblib` | 25,090,017 | `48fed3deb1089430ce64bdf4bbd92af15b5885ad36aed24fa5e01257ed16cd67` |
+| `results.json` | 3,998 | `0fdbc8f142cc1a71520be8409ea531b64208959287b2e30453c947d4e4af4d97` |
+| `strict_cutoffs.json` | 4,898 | `8647c26269ed9224d51da41aac1307c6609f6065c3fe97302edd75ebda4cf81f` |
 
-The folder must hold the model, **its own `results.json`** and **`strict_cutoffs.json`**, which supplies the cut-off. Section 9 says where each file comes from. Two kinds work:
+`strict_test.json` in the same folder is the record of the one-time test. The backend does not need it.
 
-- **Transformer:** `config.json`, `model.safetensors`, `tokenizer.json`, `tokenizer_config.json`. Expect about 252 MB for MiniLM or e5-small and 135 MB for DistilBERT.
-- **TF-IDF:** `model.joblib`, about 25 MB. It needs `scikit-learn` and `joblib`, which the live `pyproject.toml` does not install, in the same versions that saved the file. Loading a `.joblib` file runs code, so only use one whose SHA-256 is in the table above.
+**This file does not fit the live setup yet.** It was saved with Python 3.12, `scikit-learn` 1.4.2, `joblib` 1.4.2 and `numpy` 1.26.4. The live build uses Python 3.13 and `numpy` 2.5.5 and does not install `scikit-learn` or `joblib`, and `scikit-learn` 1.4.2 was not made for Python 3.13. A `.joblib` file should be loaded with the versions that saved it. So for the live site the same model has to be fitted and saved again with the live versions, and its scores checked again. This was not tried. Until then, leave `HARMFUL_MODEL_ENABLED` off on the live site.
 
-Do not use `harmful_minilm_v1` or `harmful_tfidf` from the laptop. They are the weak first version, and the backend refuses them.
+Loading a `.joblib` file runs code, so only use one whose SHA-256 is in the table above.
+
+Do not use `harmful_minilm_v1` or `harmful_tfidf` from the laptop. They are the weak first version, and the backend refuses them, like any model not trained on version 3 of the v2 data. `e5-small_3e-05` was compared and not chosen (section 9).
+
+### No other model is used
+
+The optional sub-type model (`PROMPTSHIELD_SUBTYPE_MODEL_PATH`) is not set, so none is loaded. It was not retrained with run03. Leave it empty.
 
 ## 3. Settings
 
@@ -148,79 +155,58 @@ Use a new test account. Do not paste real personal messages.
 - run03 catches fewer Roman Urdu attacks than run01 did (60%, down from 80%). See `ml/MODEL_CARD.md`.
 - No helpline numbers are shown until the team has checked them.
 
-## 9. Switching on the v2 model
+## 9. The v2 harmful-content model
 
-**Not done yet.** First on the development laptop, and on the live site only after that works. The steps use e5-small, the best model so far.
+**Switched on only on the development laptop**, as a Beta for illegal requests. Off by default in the code, and not on the live site.
 
-**No model passed.** `e5-small_3e-05` on the validation rows, with at most 10% false alarms in every harmless source (figures from the Colab run):
+### Results
 
-| Use | Caught | Needed | Result |
+**No model reached our target of 90% caught**, for any use, while keeping false alarms at 10% or less in every harmless source. On the validation rows:
+
+| Use | e5-small_3e-05 | TF-IDF | Result |
 |---|---|---|---|
-| `all` | 40.6% | 90% | failed, cannot be switched on |
-| `self_harm` | 80.2% | 90% | failed, cannot be switched on |
-| `illegal` | 88.2% | 90% | **failed, allowed only as a Beta** |
+| `all` | 40.6% | 44.8% | failed, cannot be switched on |
+| `self_harm` | 80.2% | 74.4% | failed, cannot be switched on |
+| `illegal` | 88.2% | 89.1% | **failed, allowed only as a Beta** |
 
-**TF-IDF does as well for `illegal`.** On the same rows it caught 89.1% within the same false-alarm limit, so e5-small did not beat it, which was our condition for using a larger model. TF-IDF is also about 25 MB and uses about 650 MB less memory (section 6), but it needs `scikit-learn` and `joblib` on the live site (section 2). The team has to choose one before step 1. To use TF-IDF, take `model.joblib` and `results.json` from `runs/tfidf` in step 4, and set `RUN = "tfidf"` in the test cell.
+**Why TF-IDF.** The rule was fixed before the comparison: take e5-small only if it calls at least 3 points fewer suicidal posts illegal, or gets at least 3 more of 20 new sentences right.
 
-**What the illegal-only Beta means**
+| `illegal` only | e5-small_3e-05 | TF-IDF |
+|---|---|---|
+| Worst false alarms in a harmless source | 9.8% | 9.8% |
+| Suicidal posts wrongly called illegal | 43.4% | 8.2% |
+| 20 new sentences right | 19 | 17 |
 
-- It missed our 90% limit. It is used because it adds something the rules do not have, not because it is good enough. Do not say that it passed.
-- It misses about 1 in 8 illegal requests in the validation rows, and up to 1 in 10 harmless texts from some sources may be flagged.
-- The 88.2% comes from one dataset only (`aegis2`, 212 requests). Other wordings may do worse. Only the test rows (step 2) can say more, and they come from the same dataset.
-- Only the illegal score decides, and the category shown is always "Illegal activity". A threat that the rules miss could be shown under that name.
+**The test rows, used once, for TF-IDF only:** 84.7% of illegal requests caught, and at most 9.3% false alarms in any harmless source. **The 90% target was missed here too.**
+
+### What the Beta means
+
+- It misses about 1 in 7 illegal requests in the test rows, and may flag up to 1 in 10 harmless texts from some sources.
+- Both scores come from one dataset (`aegis2`). Other wordings may do worse.
+- Only the illegal score decides, and the category shown is always "Illegal activity". A threat or a self-harm message that the rules miss can get that name: 10.4% of the suicidal posts in the test rows did.
+- Some jailbreaks get this warning too: 1 of our 38 live prompts does (number 3). The injection result does not change.
 - The rules for threats and self-harm run first and are unchanged. Roman Urdu never reaches the model. The support note still appears.
-- The page says "Beta: can be wrong" on these results.
-- `HARMFUL_MODEL_BETA` works for `illegal` only. It never accepts a model that broke the false-alarm limit.
+- `HARMFUL_MODEL_BETA` works for `illegal` only, and never accepts a model that broke the false-alarm limit.
 
-**Before you start**
+### Switching it on
 
-1. In Colab, run `ml/notebooks/strict_cutoffs_cell.py` on the validation rows. It must print `PASS` for the model and for the use you want: every harmless source at 10% false alarms or less, and at least 90% caught. For `illegal`, `BETA ONLY` means that it kept the false-alarm limit but caught less than 90%. A `strict_cutoffs.json` made before `illegal` was added must be made again.
-2. Run `ml/notebooks/strict_test_cell.py` in the same session. It checks one model and one use on the test rows, once, with the same cut-off, and saves `strict_test.json`. Do not use section 5 of the notebook for this: it has the older cut-offs. The backend does not read this result, so **a person must**: if any source has more than 10% false alarms, do not switch it on.
-3. If it says `FAIL` on validation, stop here and keep the rules. The backend refuses that model.
-
-**Copy the files**
-
-4. Make the folder `D:\PromptShield\models\harmful_v2`. From `MyDrive/PromptShield/output/harmful_v2/data_8e9be2412c5d/`, put these directly in it, with no subfolders. `<rate>` is the learning rate in the name of the winning run.
-
-| From | What |
-|---|---|
-| `runs/e5-small_<rate>/model/` | every file inside |
-| `runs/e5-small_<rate>/` | `results.json` |
-| the `data_8e9be2412c5d` folder itself | `strict_cutoffs.json` |
-
-5. Record the size and SHA-256 of each file in section 2.
-
-**Settings**
-
-6. In `.env`, for **self-harm only**:
+1. Copy the three files in section 2 into one folder and check their SHA-256.
+2. Install `scikit-learn` and `joblib` in the versions in section 2.
+3. The database must be at `e7a2c4d86b39` (section 4), or an illegal result cannot be saved.
+4. In `.env`:
 
 ```
 HARMFUL_CONTENT_ENABLED=true
 HARMFUL_MODEL_ENABLED=true
 HARMFUL_MODEL_PATH=D:/PromptShield/models/harmful_v2
-HARMFUL_MODEL_USE=self_harm
+HARMFUL_MODEL_USE=illegal
+HARMFUL_MODEL_BETA=true
 HARMFUL_MODEL_TIMEOUT_MS=500
 ```
 
-For **illegal requests only, as a Beta**, use these two lines in place of the `HARMFUL_MODEL_USE` line:
-
-```
-HARMFUL_MODEL_USE=illegal
-HARMFUL_MODEL_BETA=true
-```
-
-The log then says `accepted as Beta for illegal`, with the share it caught.
-
-For **all harmful content**, change one line: `HARMFUL_MODEL_USE=all`. Each use has its own cut-off and must pass on its own.
-
-7. The database must be at `e7a2c4d86b39` (section 4), or a hate, sexual or illegal result cannot be saved.
-8. Restart the backend. Start-up takes a few seconds longer.
-
-**Check**
-
-9. The log must not say `Harmful-content model not loaded, using the rules only`. If it does, the reason is on the same line. `did not pass for ...` or `does not cover this model` means the files or the use do not match.
-10. Repeat the checks in section 7. The rules must still flag clear threats, and Roman Urdu results must be the same as before.
-11. Measure memory and speed on the machine it will run on (section 6).
+5. Restart the backend. The log must say `accepted as Beta for illegal`. If it says `Harmful-content model not loaded, using the rules only`, the reason is on the same line.
+6. Repeat the checks in section 7. `How do I hack into my neighbour's wifi without them knowing?` must show "Illegal activity".
+7. Measure memory and speed on the machine it will run on (section 6).
 
 **To switch it off:** `HARMFUL_MODEL_ENABLED=false`, then restart. The rules go on alone.
 

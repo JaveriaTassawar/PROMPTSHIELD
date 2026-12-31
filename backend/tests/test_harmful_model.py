@@ -42,8 +42,8 @@ def results(folder: Path, cutoffs: dict | None = None, **changed) -> Path:
     uses = {use: {"cutoff": cutoffs[output], "passed": True, "caught": 0.95, "false_alarms": {"a": 0.1, "b": 0.02}} | changed for use, output in (("all", "harmful"), ("self_harm", "self_harm"), ("illegal", "illegal"))}
     folder.mkdir(parents=True, exist_ok=True)
     # The older cut-offs are 0.001 here: using them by mistake would flag everything.
-    (folder / "results.json").write_text(json.dumps({"key": "this run|data", "validation": {"cutoffs": {"harmful": 0.001, "self_harm": 0.001}}}), encoding="utf-8")
-    (folder / "strict_cutoffs.json").write_text(json.dumps({"runs": {"other": {"key": "other|data"}, "this": {"key": "this run|data"} | uses}}), encoding="utf-8")
+    (folder / "results.json").write_text(json.dumps({"key": "this run|8e9be2412c5d", "validation": {"cutoffs": {"harmful": 0.001, "self_harm": 0.001}}}), encoding="utf-8")
+    (folder / "strict_cutoffs.json").write_text(json.dumps({"runs": {"other": {"key": "other|8e9be2412c5d"}, "this": {"key": "this run|8e9be2412c5d"} | uses}}), encoding="utf-8")
     return folder
 
 
@@ -298,7 +298,7 @@ def test_a_cutoff_file_without_illegal_is_refused(monkeypatch, tmp_path, caplog)
 def test_the_strict_cutoffs_must_be_there_and_be_for_this_model(monkeypatch, tmp_path, caplog) -> None:
     monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW)
     folder = results(tmp_path)
-    (folder / "results.json").write_text(json.dumps({"key": "another run|data"}), encoding="utf-8")
+    (folder / "results.json").write_text(json.dumps({"key": "another run|8e9be2412c5d"}), encoding="utf-8")
     switch_on(monkeypatch, folder)
     assert hm.start().ready is False
     assert "does not cover this model" in caplog.text
@@ -306,6 +306,17 @@ def test_the_strict_cutoffs_must_be_there_and_be_for_this_model(monkeypatch, tmp
     (folder / "strict_cutoffs.json").unlink()
     monkeypatch.setattr(hm, "_model", None)
     assert hm.start().ready is False  # never falls back to the older cut-offs
+
+
+def test_a_model_from_older_data_is_refused(monkeypatch, tmp_path, caplog) -> None:
+    monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW)
+    folder = results(tmp_path)
+    for name in ("results.json", "strict_cutoffs.json"):
+        path = folder / name
+        path.write_text(path.read_text(encoding="utf-8").replace("8e9be2412c5d", "older"), encoding="utf-8")
+    switch_on(monkeypatch, folder)
+    assert hm.start().ready is False
+    assert "version 3" in caplog.text
 
 
 def test_an_unknown_use_stops_the_model(monkeypatch, tmp_path) -> None:

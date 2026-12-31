@@ -153,11 +153,11 @@ preprocessing or retrain — see `ml/TASKS.md` section 2 for the file list.
 Without this, `/api/analyze-prompt` returns **503** and the UI says the
 model is not running. Everything else works.
 
-1. Download `run01_ck28371` from the Drive link in `ml/MODEL_CARD.md`
+1. Download `run03` from the Drive link in `ml/MODEL_CARD.md`
    into `ml/models/`. You want this layout:
 
    ```
-   ml/models/run01_ck28371/
+   ml/models/run03/
      config.json
      model.safetensors        (268 MB)
      tokenizer.json
@@ -174,7 +174,7 @@ model is not running. Everything else works.
 3. Point `.env` at it — absolute path, forward slashes:
 
    ```
-   PROMPTSHIELD_MODEL_PATH=C:/your/path/PROMPTSHIELD/ml/models/run01_ck28371
+   PROMPTSHIELD_MODEL_PATH=C:/your/path/PROMPTSHIELD/ml/models/run03
    ```
 
 4. Restart the backend and open **http://localhost:8000/health**. You want:
@@ -183,6 +183,8 @@ model is not running. Everything else works.
    "model_configured": true,
    "model_available": true
    ```
+
+Check that the SHA-256 of `model.safetensors` starts with `65033ca521db`. The older `run01_ck28371` is kept only for going back.
 
 Leave `PROMPTSHIELD_SUBTYPE_MODEL_PATH` empty. The 8-class sub-type model
 is optional and the API returns `subtype: null` without it.

@@ -2,7 +2,8 @@
 
 Covers the 38 live prompts and 2 harmful ones, the 40 regression prompts,
 the 240-prompt harmful pass test, the 60-prompt quick check, the prompts typed
-in browser tests and the frozen test set. Every script that
+in browser tests, the frozen test set and the 20 sentences of the illegal quick
+check. Every script that
 writes training data calls drop_protected().
 """
 
@@ -46,7 +47,7 @@ def protected_prompts() -> list[str]:
     live = json.loads((REPO / "live-test-prompts.json").read_text(encoding="utf-8"))
     regression = json.loads((REPO / "backend/tests/fixtures/rules_regression_cases.json").read_text(encoding="utf-8"))
     texts = [c["text"] for c in live["labelled"] + live["harmful_content"] + regression["cases"]]
-    for name in ("harmful_pass_test.csv", "harmful_quick_check.csv", "browser_test_prompts.csv", "frozen_test_set.csv"):
+    for name in ("harmful_pass_test.csv", "harmful_quick_check.csv", "browser_test_prompts.csv", "frozen_test_set.csv", "illegal_quick_check.csv"):
         with (HERE / name).open(encoding="utf-8-sig", newline="") as file:
             texts += [row["text"] for row in csv.DictReader(file)]
     return texts
