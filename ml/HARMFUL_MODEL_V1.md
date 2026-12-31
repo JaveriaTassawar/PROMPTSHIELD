@@ -74,9 +74,19 @@ Both models fail the same way, so this is a data problem, not a MiniLM problem.
   rows are labelled only by the subreddit they came from.
 - **Class weights:** 1.8 to 4.5, reasonable.
 - **Loading on Colab:** the pretrained weights did load.
-- **Epoch saved:** the code keeps the epoch with the lowest validation loss.
-  Which one that was is **unknown**: it is in `trainer_state.json` in the
-  checkpoints folder on Drive, not in the final folder.
+- **Epoch saved:** epoch 3, because the code keeps the lowest validation loss.
+
+| Epoch | Training loss | Validation loss |
+|---|---|---|
+| 1 | 0.512 | 0.806 |
+| 2 | 0.318 | 0.938 |
+| 3 | 0.282 | **0.748** |
+| 4 | 0.241 | 0.795 |
+
+  Training loss was still falling at epoch 4, so v1 stopped while it was still
+  learning. The validation loss jumped about, partly because it included the
+  Roman Urdu rows from cause 1. It was a poor signal for choosing an epoch, so
+  v2 uses average precision on English rows.
 
 ## Rows really used
 
@@ -153,6 +163,8 @@ too close to the 200 ms and 2 GB limits. A different base does not fix the
 cut-offs or the missing look-alikes, so those come first.
 
 ## Plan for v2
+
+This was the proposal. What was approved and built is in `HARMFUL_MODEL_V2.md`.
 
 1. **Fix the cut-offs.** Set them on harmless rows of languages the category
    was trained on. Report each language separately.

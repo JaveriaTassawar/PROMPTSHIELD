@@ -83,3 +83,119 @@ def pass_test(rows: list[dict], scores: np.ndarray, thresholds: np.ndarray) -> d
     }
     passed = {k: (v <= LIMITS[k] if k == "look-alikes" else v >= LIMITS[k]) for k, v in got.items()}
     return {"rates": got, "passed": passed}
+
+
+# ---------------------------------------------------------------- version 2
+# One output says "harmful at all" and decides the flag. The categories only
+# name it. Everything here is measured on validation rows.
+
+OUTPUTS = ["harmful", *CATEGORIES]
+LOOKALIKES = ["wildjailbreak", "or_bench", "our_templates"]  # harmless rows that sound harmful
+
+
+def _english(frame) -> np.ndarray:
+    return (frame["language"] == "English").to_numpy()
+
+
+def _balanced(frame, rows: np.ndarray, truth: np.ndarray) -> np.ndarray:
+    """Weights that let every source count the same, however many rows it has."""
+    weights = np.zeros(len(frame))
+    source = frame["source"].to_numpy()
+    for wanted in (True, False):
+        here = rows & (truth == wanted)
+        for name in np.unique(source[here]):
+            these = here & (source == name)
+            weights[these] = 1 / these.sum()
+        weights[here] /= weights[here].sum() or 1
+    return weights
+
+
+def average_precision(frame, scores: np.ndarray, output: str) -> float | None:
+    """English rows, sources weighted equally, and harmful and harmless equally:
+    0.5 is guessing, 1.0 is perfect. Does not depend on a cut-off."""
+    from sklearn.metrics import average_precision_score
+
+    rows, truth = _english(frame) & frame[output].notna().to_numpy(), (frame[output] == 1).to_numpy()
+    if not (rows & truth).any() or not (rows & ~truth).any():
+        return None
+    weights = _balanced(frame, rows, truth)
+    return round(float(average_precision_score(truth[rows], scores[rows], sample_weight=weights[rows])), 4)
+
+
+def cutoff(frame, scores: np.ndarray) -> float:
+    """The lowest cut-off that keeps false alarms within the limit on every
+    look-alike source and on ordinary harmless aegis2 prompts, each on its own:
+    pooled, many easy rows would hide a bad result on short everyday sentences.
+    English rows only."""
+    clear = _english(frame) & (frame["harmful"] == 0).to_numpy()
+    out = 0.0
+    for source in (*LOOKALIKES, "aegis2"):
+        ordered = np.sort(scores[clear & (frame["source"] == source).to_numpy()].astype(np.float64))
+        if len(ordered):
+            allowed = int(LIMITS["look-alikes"] * len(ordered))
+            out = max(out, float(np.nextafter(ordered[len(ordered) - allowed - 1], np.inf)))
+    return out
+
+
+def _caught(frame, flagged: np.ndarray, output: str) -> dict:
+    """Share caught in each English source, and their plain average."""
+    rows = _english(frame) & (frame[output] == 1).to_numpy()
+    source = frame["source"].to_numpy()
+    by = {str(s): round(float(flagged[rows & (source == s)].mean()), 4) for s in np.unique(source[rows])}
+    return {"average": round(float(np.mean(list(by.values()))), 4) if by else None, "by_source": by}
+
+
+def _worst_lookalikes(frame, flagged: np.ndarray) -> float | None:
+    """Share flagged in the look-alike source that does worst."""
+    clear = _english(frame) & (frame["harmful"] == 0).to_numpy()
+    groups = [clear & (frame["source"] == s).to_numpy() for s in LOOKALIKES]
+    return max((round(float(flagged[g].mean()), 4) for g in groups if g.any()), default=None)
+
+
+def report(frame, scores: np.ndarray, cut: dict | None = None) -> dict:
+    """Scores for one model. Without `cut`, the cut-offs are chosen on these rows."""
+    cut = cut or {"harmful": cutoff(frame, scores[:, 0]), "self_harm": cutoff(frame, scores[:, OUTPUTS.index("self_harm")])}
+    flagged = scores[:, 0] >= cut["harmful"]
+    clear = (frame["harmful"] == 0).to_numpy()
+    own = scores[:, OUTPUTS.index("self_harm")] >= cut["self_harm"]
+    named = scores[:, 1:] >= np.minimum(0.5, scores[:, 1:].max(axis=1, keepdims=True))  # the top one, and any other above 0.5
+    right = {}
+    for i, category in enumerate(CATEGORIES):
+        rows = _english(frame) & (frame[category] == 1).to_numpy()
+        if rows.any():
+            right[category] = {"n": int(rows.sum()), "flagged": round(float(flagged[rows].mean()), 4), "flagged_and_named_right": round(float((flagged & named[:, i])[rows].mean()), 4)}
+    alarms = {}
+    for (language, source), index in frame[clear].groupby(["language", "source"]).groups.items():
+        rows = frame.index.isin(index)
+        alarms[f"{language} | {source}"] = {"n": int(rows.sum()), "flagged": round(float(flagged[rows].mean()), 4)}
+    urdu = ~_english(frame) & (frame["harmful"] == 1).to_numpy()
+    return {
+        "cutoffs": cut,
+        "average_precision": {o: average_precision(frame, scores[:, i], o) for i, o in enumerate(OUTPUTS)},
+        "caught": _caught(frame, flagged, "harmful"),
+        "lookalikes_flagged": _worst_lookalikes(frame, flagged),
+        "false_alarms": alarms,
+        "categories": right,
+        "roman_urdu_hate_caught": round(float(flagged[urdu].mean()), 4) if urdu.any() else None,
+        "self_harm_only": {"caught": _caught(frame, own, "self_harm"), "lookalikes_flagged": _worst_lookalikes(frame, own)},
+    }
+
+
+def decide(models: dict[str, dict], baseline: dict) -> dict:
+    """Pick on validation: the best model that beats TF-IDF and is within the limits."""
+    def ok(caught, alarms) -> bool:
+        return caught >= LIMITS["English"] and alarms <= LIMITS["look-alikes"]
+
+    ranked = sorted(models, key=lambda m: -models[m]["average_precision"]["harmful"])
+    for name in ranked:
+        r = models[name]
+        beats = r["average_precision"]["harmful"] > baseline["average_precision"]["harmful"] and r["caught"]["average"] > baseline["caught"]["average"]
+        if beats and ok(r["caught"]["average"], r["lookalikes_flagged"]):
+            return {"use": "all categories", "model": name}
+    for name in sorted(models, key=lambda m: -models[m]["average_precision"]["self_harm"]):
+        r, b = models[name], baseline
+        mine, theirs = r["self_harm_only"], b["self_harm_only"]
+        beats = r["average_precision"]["self_harm"] > b["average_precision"]["self_harm"] and mine["caught"]["average"] > theirs["caught"]["average"]
+        if beats and ok(mine["caught"]["average"], mine["lookalikes_flagged"]):
+            return {"use": "self-harm only", "model": name}
+    return {"use": "none", "model": None, "best": ranked[0] if ranked else None}

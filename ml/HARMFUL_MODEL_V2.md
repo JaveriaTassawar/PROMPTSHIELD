@@ -1,0 +1,99 @@
+# Harmful-content model v2: data and training setup
+
+1 January 2027. **Not trained yet**, and not connected to the backend.
+English only until the team adds Roman Urdu examples.
+
+Build the data on the laptop, then train with `notebooks/harmful_minilm.ipynb`:
+
+    python preprocessing/harmful_v2.py
+
+It writes to `D:/PromptShield/upload/harmful_v2` and puts 300 rows for review
+(50 per new source) in `D:/PromptShield/data/harmful_v2_review.csv`, outside Git.
+
+## Data
+
+Counts per source, category and split are in `harmful_v2/counts.csv`.
+
+| Source | Licence | Used for |
+|---|---|---|
+| aegis2, ruhsold, suicide_risk, or_bench | as in v1 | as in v1 |
+| aegis2_reply: unsafe Aegis prompts that came with a reply | CC BY 4.0 | "Harmful at all" only |
+| wildjailbreak: harmless look-alikes and plain harmful requests | ODC-BY | Look-alikes; "harmful at all" only |
+| measuring_hate | CC BY 4.0 | Hate and harmless comments, two or more raters |
+| openai_moderation | MIT | Validation only |
+| hatecheck, a 15% sample | CC BY 4.0 | Validation only |
+| our_templates: short threats, self-harm and everyday sentences | ours | Train and validation, with different templates |
+
+**ThreatCore is left out.** It combines eight datasets, including Gab, Telegram
+and Twitter collections. Its rows say only "dataset" or "generated", so the
+licence of a row cannot be checked. The generated rows were written by a model
+as extremist posts with slurs, which are not like our prompts.
+
+**Civil Comments threats are left out** until the team has checked them, as
+agreed earlier. Many are not threats ("Too bad Alaska does not have the death
+penalty").
+
+A blank category means the source did not judge it. Such cells are not used for
+that category. Measuring Hate Speech's "violence" rating also covers crude
+insults, so it is not used as a threat label.
+
+### Overlap
+
+Removed, then counted again on the finished files. All counts are 0:
+
+- test prompts and close copies: 38 live, 40 regression, 60, 240, browser, frozen
+- every example in `backend/tests/fixtures`, which our rules were tuned on
+- the injection test set (559 aegis2 training rows were also in it)
+- the same text, or 80% of the same words, between train, validation and test
+
+Text that says the same thing in different words is not detected.
+
+## What changed in training
+
+- **Six outputs.** "Harmful at all" decides the flag; the categories name it.
+- **Cut-offs** use English rows only, and allow at most 10% false alarms on
+  *each* look-alike source and on harmless aegis2 rows. Pooled, 498 easy rows
+  would hide a bad result on short everyday sentences.
+- **Runs:** MiniLM, multilingual-e5-small and distilbert-base-uncased, each at
+  3e-5, 6e-5 and 1.2e-4 (the new head learns up to ten times faster). At most 8
+  epochs, stopping after 2 without a better validation score.
+- **Score:** average precision, with every source counting the same.
+  0.5 is guessing. It is also reported on 4,000 training rows after each epoch.
+- **Saved with the model:** `trainer_state.json` with every epoch and the
+  chosen one.
+- **Resuming:** finished runs are skipped. An unfinished one continues after
+  its last completed epoch.
+
+## Choosing
+
+All on validation. A model is used only if it beats TF-IDF, catches 90% of
+harmful English prompts on average across the sources, and flags at most 10% of
+every look-alike source. If none does, the same rule is applied to self-harm
+alone. If that fails too, the rules stay as they are. The test rows are scored
+once, for the chosen model, and the 240-prompt pass test stays locked until the
+team has checked it.
+
+## TF-IDF on validation, the score to beat
+
+| | Result | Limit |
+|---|---|---|
+| Harmful English caught, average of 8 sources | 51.3% | 90% |
+| Harmful aegis2 caught | 70.1% | |
+| Worst look-alike source flagged | 9.6% | 10% |
+| Self-harm alone caught | 93.4% | 90% |
+| Self-harm alone, worst look-alike source | 9.6% | 10% |
+
+| Average precision | Training rows | Validation |
+|---|---|---|
+| Harmful at all | 0.993 | 0.865 |
+| Violence | 1.000 | 0.846 |
+| Self-harm | 1.000 | 0.967 |
+| Hate | 0.999 | 0.913 |
+| Sexual | 0.999 | 0.982 |
+| Illegal | 0.998 | 0.987 |
+
+These weights and rows differ from v1's, so do not compare them with the v1 table.
+
+Self-harm looks easy here, but this is partly because our own short sentences
+in training and validation share a writer. The team-checked prompts are the
+real test.

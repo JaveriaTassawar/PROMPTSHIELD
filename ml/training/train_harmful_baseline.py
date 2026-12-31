@@ -30,14 +30,14 @@ from preprocessing.harmful_data import DATA, load_splits  # noqa: E402
 OUTPUT = Path("D:/PromptShield/models/harmful_tfidf")
 
 
-def fit(train):
+def fit(train, outputs=CATEGORIES):
     features = make_union(
         TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=60_000, sublinear_tf=True),
         TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=3, max_features=120_000, sublinear_tf=True),
     )
     matrix = features.fit_transform(train["text"])
     models = []
-    for category in CATEGORIES:
+    for category in outputs:
         known = train[category].notna().to_numpy()
         model = LogisticRegression(class_weight="balanced", solver="liblinear", C=2.0)
         models.append(model.fit(matrix[known], train.loc[known, category].astype(int)))

@@ -60,7 +60,7 @@ def test_guard_catches_one_changed_name_or_number() -> None:
 def test_minilm_takes_its_tokenizer_from_xlm_roberta(monkeypatch) -> None:
     """MiniLM's own copy fails to load on Colab. Nothing is downloaded here."""
     transformers = pytest.importorskip("transformers")
-    from training.train_harmful_minilm import load_model
+    from training.train_harmful import load_model
 
     asked = {}
     for kind in ("BertForSequenceClassification", "XLMRobertaTokenizer"):
@@ -69,7 +69,7 @@ def test_minilm_takes_its_tokenizer_from_xlm_roberta(monkeypatch) -> None:
     assert load_model() == ("BertForSequenceClassification", "XLMRobertaTokenizer")
     assert asked["XLMRobertaTokenizer"][0] == "FacebookAI/xlm-roberta-base"
     name, options = asked["BertForSequenceClassification"]
-    assert name == "microsoft/Multilingual-MiniLM-L12-H384" and options["num_labels"] == len(CATEGORIES)
+    assert name == "microsoft/Multilingual-MiniLM-L12-H384" and options["num_labels"] == len(CATEGORIES) + 1  # and "harmful at all"
 
 
 def test_browser_prompts_are_blocked() -> None:
