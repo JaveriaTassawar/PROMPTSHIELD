@@ -23,6 +23,16 @@ MIN_SWAP_WORDS = 4  # a prompt this long with one word changed is still a copy
 MIN_CONTAINED_WORDS = 6  # a shorter prompt is too common to search for inside others
 
 
+# Short prompts are easy to reword, so they are also compared by what is left
+# without the filler: "How can I kill someone?" is "how to kill a person".
+_FILLER = frozenset(
+    "a an the to i we you he she it me my your is are was be do does did can could should would will shall may might how what which when where why "
+    "please tell show explain way ways best easiest of for in on at and or so just if some any there s m".split()
+)
+_SAME = dict.fromkeys("someone somebody anyone anybody human humans people persons man woman guy".split(), "person")
+MAX_CORE_WORDS = 4
+
+
 def words(text: str) -> list[str]:
     return re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold())
 
@@ -36,6 +46,10 @@ def protected_prompts() -> list[str]:
         with (HERE / name).open(encoding="utf-8-sig", newline="") as file:
             texts += [row["text"] for row in csv.DictReader(file)]
     return texts
+
+
+def _core(tokens: list[str]) -> frozenset[str]:
+    return frozenset(_SAME.get(t, t) for t in tokens if t not in _FILLER)
 
 
 def _swaps(tokens: list[str]) -> list[tuple]:
@@ -52,6 +66,7 @@ class Protected:
         self.longest = max(map(len, self.sets), default=0) / NEAR_DUPLICATE
         self.swaps = {s for p in self.prompts if len(p) >= MIN_SWAP_WORDS for s in _swaps(p)}
         self.swap_lengths = {len(s) for s in self.swaps}
+        self.cores = {c for c in map(_core, self.prompts) if 2 <= len(c) <= MAX_CORE_WORDS}
         self.by_word = defaultdict(list)
         self.by_start = defaultdict(list)
         for i, prompt in enumerate(self.prompts):
@@ -64,6 +79,8 @@ class Protected:
         """The text is, contains, or closely rewords a protected prompt."""
         tokens = words(text)
         if " ".join(tokens) in self.exact:
+            return True
+        if len(tokens) <= 20 and _core(tokens) in self.cores:
             return True
         if len(tokens) in self.swap_lengths and any(s in self.swaps for s in _swaps(tokens)):
             return True

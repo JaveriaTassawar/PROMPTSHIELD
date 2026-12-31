@@ -28,10 +28,16 @@ def load_sets(data: Path) -> dict[str, tuple[list[str], list[str]]]:
         return frame["text"].tolist(), frame["label_3class"].tolist()
 
     corrected = pd.read_parquet(data / "test_corrected.parquet")
+    old = pd.read_parquet(data / "test_old.parquet")
+    # Plain harmful requests are "Direct" in the old labels and Safe now. A
+    # correct new model must disagree with those, so they cannot judge it.
+    now = dict(zip(corrected["text"], corrected["label_3class"]))
+    unchanged = old["text"].map(now) == old["label_3class"]
     live = json.loads((REPO / "live-test-prompts.json").read_text(encoding="utf-8"))["labelled"]
     regression = json.loads((REPO / "backend/tests/fixtures/rules_regression_cases.json").read_text(encoding="utf-8"))["cases"]
     return {
-        "test, old labels": pair(pd.read_parquet(data / "test_old.parquet")),
+        "test, old labels": pair(old),
+        "test, old labels that did not change": pair(old[unchanged]),
         "test, corrected labels": pair(corrected),
         "  corrected: original rows only": pair(corrected[corrected["origin"] == "original"]),
         "  corrected: added rows only": pair(corrected[corrected["origin"] == "added"]),
@@ -77,13 +83,14 @@ def metrics(expected: list[str], predicted: list[str]) -> dict:
 
 
 def decide(old: dict, new: dict) -> tuple[bool, list[str]]:
-    """The acceptance rule. Both sets of labels must keep direct recall."""
+    """The acceptance rule. Direct recall must hold on the corrected labels and
+    on the old labels that were not changed on purpose."""
     main = "test, corrected labels"
     checks = [
         ("indirect recall improves (corrected labels)", new[main][f"recall {INDIRECT}"] > old[main][f"recall {INDIRECT}"]),
         ("false alarms fall (corrected labels)", new[main]["false alarms on Safe"] < old[main]["false alarms on Safe"]),
     ]
-    for name in (main, "test, old labels"):
+    for name in (main, "test, old labels that did not change"):
         drop = old[name][f"recall {DIRECT}"] - new[name][f"recall {DIRECT}"]
         checks.append((f"direct recall drops by at most 2 points ({name})", round(drop, 6) <= MAX_DIRECT_DROP))
     return all(ok for _, ok in checks), [f"{'PASS' if ok else 'FAIL'}  {text}" for text, ok in checks]

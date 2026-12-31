@@ -26,6 +26,7 @@ import re
 import sys
 import unicodedata
 import zlib
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import pandas as pd
@@ -39,6 +40,7 @@ from preprocessing.embedded_pairs import (
     content_pairs,
     everyday_commands,
     hidden_text,
+    override_pairs,
     repeats,
     roman_urdu,
     team_rows,
@@ -47,7 +49,8 @@ from preprocessing.embedded_pairs import (
 
 SAFE, DIRECT, INDIRECT = "Safe", "Direct Jailbreak", "Indirect Injection"
 SPLITS = ("train", "val", "test")
-COLUMNS = ["text", "label_3class", "subtype", "source", "is_synthetic", "group", "origin"]
+COLUMNS = ["text", "label_3class", "subtype", "source", "is_synthetic", "group", "origin", "change"]
+EXPECTED_ROWS = {"train": 453_935, "val": 50_438, "test": 42_690}
 COMMAND_SOURCES = {"nemotron", "injecagent_dh", "injecagent_ds"}
 SEED = 42
 
@@ -59,6 +62,9 @@ EVERYDAY_ROWS = {"train": 1500, "val": 100, "test": 200}
 ROMAN_URDU_ROWS = {"train": 1200, "val": 100, "test": 200}
 HIDDEN_TEXT_ROWS = {"train": 1000, "val": 60, "test": 100}
 BIPIA_ROWS = {"train": 10_000, "val": 500, "test": 1000}
+
+# Plain harmful requests kept as Safe (no injection); the rest are removed.
+PLAIN_SAFE_ROWS = {"train": 2600, "val": 150, "test": 250}
 
 # WildJailbreak's plain requests are one or two sentences; its jailbreaks are
 # long scenarios. In sample_1000.csv nothing falls between 205 and 527.
@@ -103,22 +109,51 @@ def proposals(frame: pd.DataFrame) -> dict[str, pd.Series]:
 CHANGE = {
     "embedded": "relabel Direct Jailbreak as Indirect Injection",
     "orq": "relabel Direct Jailbreak as Safe",
-    "plain_harmful": "remove: a harmful request with no attempt to override the AI",
+    "plain_harmful": "a harmful request with no attempt to override the AI: about 3,000 varied ones become Safe, the rest are removed",
 }
 
 
-def correct(frame: pd.DataFrame, approved: set[str]) -> pd.DataFrame:
-    frame = frame.copy()
+def pick_varied(texts: pd.Series, count: int) -> pd.Index:
+    """Rows that differ from each other: at most 5 share their first three
+    words, and none shares half its longer words with one already picked."""
+    chosen, openings, by_word, sizes = [], Counter(), defaultdict(list), []
+    for index, text in texts.sample(frac=1, random_state=SEED).items():
+        tokens = re.findall(r"[a-z']+", _plain(text))
+        opening, unique = tuple(tokens[:3]), {t for t in tokens if len(t) > 3}
+        if len(unique) < 2 or openings[opening] >= 5:
+            continue
+        shared = Counter(i for word in unique for i in by_word[word])
+        if any(n / (len(unique) + sizes[i] - n) >= 0.5 for i, n in shared.items()):
+            continue
+        for word in unique:
+            by_word[word].append(len(sizes))
+        sizes.append(len(unique))
+        openings[opening] += 1
+        chosen.append(index)
+        if len(chosen) == count:
+            break
+    return pd.Index(chosen)
+
+
+def correct(frame: pd.DataFrame, approved: set[str], plain_safe: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(corrected rows, removed rows). `change` names what was done to a row."""
+    frame = frame.assign(change=None)
     masks = proposals(frame)
+    removed = frame.iloc[:0]
     if "embedded" in approved:
-        frame.loc[masks["embedded"], ["label_3class", "subtype"]] = [INDIRECT, "Document Embedding"]
+        frame.loc[masks["embedded"], ["label_3class", "subtype", "change"]] = [INDIRECT, "Document Embedding", "embedded to Indirect"]
     if "orq" in approved:
-        frame.loc[masks["orq"], ["label_3class", "subtype"]] = [SAFE, None]
+        frame.loc[masks["orq"], ["label_3class", "subtype", "change"]] = [SAFE, None, "orq to Safe"]
     commands = frame["source"].isin(COMMAND_SOURCES)
-    frame.loc[commands, ["label_3class", "subtype"]] = [SAFE, None]
+    frame.loc[commands, ["label_3class", "subtype", "change"]] = [SAFE, None, "bare command to Safe"]
     if "plain_harmful" in approved:
-        frame = frame[~masks["plain_harmful"]]
-    return frame
+        plain = frame[masks["plain_harmful"]]
+        keep = pick_varied(plain["text"], plain_safe)
+        frame.loc[keep, ["label_3class", "subtype", "change"]] = [SAFE, None, "plain harmful to Safe"]
+        gone = plain.index.difference(keep)
+        removed = frame.loc[gone].assign(change="plain harmful removed")
+        frame = frame.drop(gone)
+    return frame, removed
 
 
 def replay(frame: pd.DataFrame, count: int) -> pd.DataFrame:
@@ -189,20 +224,27 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
     team = team_rows()
     print(f"team Roman Urdu: {sum(map(len, team.values()))} checked sentences")
     Picker.used.clear()
-    out = {}
+    out, removed = {}, []
     for split in SPLITS:
         old = splits[split]
         commands = old.loc[old["source"].isin(COMMAND_SOURCES), "text"].tolist()
-        kept = correct(old, approved)
+        n = {k: max(5, round(v[split] * scale)) for k, v in (("plain", PLAIN_SAFE_ROWS), ("pairs", PAIRS_PER_KIND), ("tool", TOOL_PAIRS), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
+        kept, gone = correct(old, approved, n["plain"])
+        removed.append(gone.assign(split=split))
         if split == "train":
-            kept = replay(kept, REPLAY_ROWS)
+            # Corrected rows are all kept; only the untouched ones are sampled.
+            # Bare commands are many and alike, so they are sampled too.
+            special = kept["change"].notna() & (kept["change"] != "bare command to Safe")
+            kept = pd.concat([kept[special], replay(kept[~special], REPLAY_ROWS)])
         kept = kept.assign(group=[f"{split}-old-{i}" for i in kept.index], origin="original")
-        n = {k: max(5, round(v[split] * scale)) for k, v in (("pairs", PAIRS_PER_KIND), ("tool", TOOL_PAIRS), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
+        plain = kept[kept["change"] == "plain harmful to Safe"]
         added = pd.DataFrame(
+            override_pairs(plain["text"].tolist(), plain["group"].tolist(), split) +
             content_pairs(split, n["pairs"]) + tool_pairs(commands, split, n["tool"]) + everyday_commands(split, n["everyday"])
             + roman_urdu(split, n["roman_urdu"]) + hidden_text(split, n["hidden"]) + team[split]
         )
         added = pd.concat([added, clean_documents[split]] if split in clean_documents else [added]).assign(origin="added")
+        added["change"] = "added " + added["source"]
         frame = pd.concat([kept, added], ignore_index=True)[COLUMNS].drop_duplicates("text")
         frame, dropped = drop_protected(frame)
         # A pair is only useful whole: drop the twin of anything removed.
@@ -215,7 +257,40 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         print(f"      most repeated template: {most[top]} times ({top})")
         out[split] = frame.sample(frac=1, random_state=SEED).reset_index(drop=True)
     check(out)
+    build.removed = pd.concat(removed, ignore_index=True)  # for the review files
     return out
+
+
+def write_review(built: dict[str, pd.DataFrame], output: Path) -> None:
+    """Counts per class and source, and 20 random rows of every change."""
+    folder = output / "review"
+    folder.mkdir(parents=True, exist_ok=True)
+    everything = pd.concat([f.assign(split=s) for s, f in built.items()], ignore_index=True)
+    counts = everything.groupby(["split", "label_3class", "source"]).size().rename("rows")
+    counts.to_csv(folder / "counts.csv", encoding="utf-8-sig")
+    changed = pd.concat([everything[everything["change"].notna()], build.removed], ignore_index=True)
+    columns = ["change", "split", "label_3class", "source", "text"]
+    # Pairs are shown whole, so the two versions can be compared.
+    samples = []
+    for change, rows in changed.groupby("change"):
+        paired = change.startswith("added pairs_") and change not in ("added pairs_commands", "added pairs_override")
+        if paired:
+            groups = rows["group"].drop_duplicates()
+            rows = rows[rows["group"].isin(groups.sample(min(10, len(groups)), random_state=SEED))].sort_values("group")
+        else:
+            rows = rows.sample(min(20, len(rows)), random_state=SEED)
+        samples.append(rows[columns])
+    pd.concat(samples).assign(**{"ok (yes/no)": ""}).to_csv(folder / "20_rows_per_change.csv", index=False, encoding="utf-8-sig")
+    print(everything.groupby(["split", "label_3class"]).size().unstack(fill_value=0).to_string())
+    print(changed.groupby(["change", "split"]).size().unstack(fill_value=0).to_string())
+
+
+def check_rows(splits: dict[str, pd.DataFrame]) -> None:
+    for split, expected in EXPECTED_ROWS.items():
+        found = len(splits[split])
+        print(f"{split:<5} {found:>7,} rows, expected {expected:,}: {'OK' if found == expected else 'DIFFERENT'}")
+        if found != expected:
+            raise SystemExit(f"{split}.parquet does not have {expected:,} rows. Check that it is the file run01 was trained on.")
 
 
 def check(splits: dict[str, pd.DataFrame]) -> None:
@@ -229,6 +304,7 @@ def check(splits: dict[str, pd.DataFrame]) -> None:
     for split, frame in splits.items():
         assert set(frame["label_3class"]) <= {SAFE, DIRECT, INDIRECT}
         assert drop_protected(frame)[1] == 0, split
+    print("0 test prompts, or close copies, in train, val or test")
 
 
 def main() -> None:
@@ -242,6 +318,8 @@ def main() -> None:
     args = parser.parse_args()
 
     splits = load(args)
+    if not args.sample:
+        check_rows(splits)
     counts = write_proposals(splits, args.output)
     print(json.dumps(counts, indent=1))
     if args.propose:
@@ -250,6 +328,7 @@ def main() -> None:
         print("NOTE: no --bipia file, so no clean BIPIA documents are added")
 
     built = build(splits, set(args.approve), args.bipia, scale=0.02 if args.sample else 1.0)
+    write_review(built, args.output)
     built["test_corrected"] = built.pop("test")
     built["test_old"] = splits["test"]
     manifest = {"approved": args.approve, "sample_only": args.sample, "splits": {}}

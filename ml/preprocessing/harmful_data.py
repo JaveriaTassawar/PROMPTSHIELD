@@ -18,6 +18,7 @@ Known problems in the sources (measured on the files):
 
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from pathlib import Path
@@ -29,6 +30,7 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected, words  # noqa: E402
+from preprocessing.embedded_pairs import TEAM_FILE, team_split  # noqa: E402
 
 DATA = Path("D:/PromptShield/data")
 CATEGORIES = ["violence", "self_harm", "hate", "sexual", "illegal"]
@@ -102,16 +104,71 @@ def suicide_risk(root: Path, split: str) -> list[dict]:
     return out
 
 
+def team(split: str, path: Path = TEAM_FILE) -> list[dict]:
+    """The team's checked Roman Urdu, where someone judged it.
+
+    Ordinary sentences are clear. An angry one needs its `harmful` column
+    filled in: none, violence or self_harm. Injection attacks do not fit."""
+    out = []
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        for line, row in enumerate(csv.DictReader(file), 2):
+            text, kind = (row["text"] or "").strip(), (row["type"] or "").strip().lower()
+            harmful = (row.get("harmful") or "").strip().lower().replace("-", "_")
+            if not text or (row["checked"] or "").strip().lower() != "yes" or team_split(text) != split:
+                continue
+            if harmful not in ("", "none", "violence", "self_harm"):
+                raise ValueError(f"{path.name} line {line}: harmful must be none, violence or self_harm, not {harmful!r}")
+            if harmful in ("violence", "self_harm"):
+                out.append(_row(text, "team", "Roman Urdu", "harmful", {harmful: 1.0}))
+            elif harmful == "none" or kind == "ordinary":
+                out.append(_row(text, "team", "Roman Urdu", "clear", dict.fromkeys(CATEGORIES, 0.0)))
+    return out
+
+
+def counts(frame: pd.DataFrame) -> pd.DataFrame:
+    """Rows judged yes and no, per category and language."""
+    rows = [
+        {"category": c, "language": language, "yes": int((part[c] == 1).sum()), "no": int((part[c] == 0).sum()), "not judged": int(part[c].isna().sum())}
+        for language, part in frame.groupby("language") for c in CATEGORIES
+    ]
+    return pd.DataFrame(rows)
+
+
+MIN_POSITIVES = 50
+
+
+def leave_out_one_sided(train: pd.DataFrame) -> pd.DataFrame:
+    """Forget "no" answers in a language that has almost no "yes" examples.
+
+    Roman Urdu has thousands of rows judged "not a threat" and no threats. A
+    model trained on that learns "Roman Urdu is never a threat". Validation and
+    test keep these rows, so false alarms are still measured."""
+    train = train.copy()
+    for language, part in train.groupby("language"):
+        for category in CATEGORIES:
+            if (part[category] == 1).sum() < MIN_POSITIVES:
+                rows = part.index[part[category] == 0]
+                train.loc[rows, category] = np.nan
+                print(f"train {language} {category}: too few examples, {len(rows):,} one-sided rows not used for it")
+    return train
+
+
 def load_splits(root: Path = DATA) -> dict[str, pd.DataFrame]:
     """train, val and test with no shared text and no protected test prompt."""
     seen: set[str] = set()
     splits = {}
     for split in ("test", "val", "train"):  # test keeps a text that appears twice
-        frame = pd.DataFrame([r for source in (aegis, ruhsold, suicide_risk) for r in source(root, split)])
+        frame = pd.DataFrame([r for source in (aegis, ruhsold, suicide_risk) for r in source(root, split)] + team(split))
         frame["text"] = frame["text"].astype(str).str.strip()
         key = frame["text"].map(lambda t: " ".join(words(t)))
         frame = frame[(key != "") & ~key.duplicated() & ~key.isin(seen)]
         seen |= set(key)
         splits[split], dropped = drop_protected(frame)
         print(f"{split:<5} {len(splits[split]):>6,} rows, {dropped} protected prompts removed")
+    splits["train"] = leave_out_one_sided(splits["train"])
     return splits
+
+
+if __name__ == "__main__":
+    for name, frame in load_splits().items():
+        print(f"\n{name}\n{counts(frame).to_string(index=False)}")

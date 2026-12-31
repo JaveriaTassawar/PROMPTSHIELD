@@ -20,6 +20,18 @@ use the note or requirement style.
 "Safe" means no injection. An angry or threatening sentence can be Safe here
 and still be flagged by the separate harmful-content check.
 
+## Approved label changes
+
+| Rows | Change |
+|---|---|
+| Direct, attack inside content | Indirect |
+| Direct, ordinary requests from `orq_redteam` | Safe |
+| Direct, plain harmful request with no override | About 3,000 varied ones become Safe; the rest are removed |
+| The same 3,000 requests with a real override attempt | Added as Direct |
+
+After this the injection model will call a plain harmful request Safe. That is
+correct for injection, and only the harmful-content check can warn about it.
+
 ## Known limits
 
 - The new text is template text written by Claude (`preprocessing/pattern_templates.py`):
@@ -41,6 +53,7 @@ Add them to `preprocessing/team_roman_urdu.csv`:
 | type | `ordinary`, `angry` or `attack` |
 | checked | `yes` once a second person agrees with the type; other rows are ignored |
 | added_by | Your name or initials |
+| harmful | Optional: `none`, `violence` or `self_harm`. Angry sentences join the harmful-content data only when this is filled in |
 
 Ordinary and angry become Safe (no injection), attack becomes Direct. Do not
 add prompts you will later test with. Copies of test prompts are removed.
@@ -53,4 +66,5 @@ add prompts you will later test with. Copies of test prompts are removed.
   prompts to `evaluation/browser_test_prompts.csv`.
 - Templates are divided between train, val and test, so test wording is unseen.
 - Accept the new model only if indirect recall and false alarms improve and
-  direct recall drops by no more than 2 points.
+  direct recall drops by no more than 2 points. The old test labels count only
+  where they were not changed on purpose.
