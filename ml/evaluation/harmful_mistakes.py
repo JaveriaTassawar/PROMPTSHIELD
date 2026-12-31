@@ -106,6 +106,15 @@ def summary(frame: pd.DataFrame, found: pd.DataFrame, use: str = "all") -> pd.Da
     return table.sort_values(["mistake", "language", "rows"], ascending=[True, True, False]).reset_index(drop=True)
 
 
+def strict_cutoffs(file: dict, key: str) -> dict:
+    """This model's entry in the file written by notebooks/strict_cutoffs_cell.py."""
+    run = next((r for r in file["runs"].values() if r["key"] == key), None)
+    if run is None:
+        raise SystemExit("strict_cutoffs.json does not cover this model.")
+    # Without a usable cut-off nothing is flagged.
+    return {output: run[use]["cutoff"] or 2.0 for use, output in (("all", "harmful"), ("self_harm", "self_harm"))}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", type=Path, required=True, help="the final folder, or runs/tfidf")
@@ -115,7 +124,8 @@ def main() -> None:
     args = parser.parse_args()
 
     frame = load_validation(args.data)
-    saved = json.loads((args.model / "results.json").read_text(encoding="utf-8")).get("validation")
+    results = json.loads((args.model / "results.json").read_text(encoding="utf-8"))
+    saved = results.get("validation")
     if not saved:
         raise SystemExit("This is not a v2 model: its results.json has no validation scores.")
     scores = score(args.model, frame["text"])
@@ -123,7 +133,11 @@ def main() -> None:
     if abs(now - saved["caught"]["average"]) > 0.01:
         raise SystemExit(f"This model caught {saved['caught']['average']:.1%} when it was trained, but {now:.1%} here. The model and val.parquet do not belong together.")
 
-    found = mistakes(frame, scores, saved["cutoffs"], args.use)
+    cutoffs, strict = saved["cutoffs"], args.model / "strict_cutoffs.json"
+    if strict.is_file():
+        cutoffs = strict_cutoffs(json.loads(strict.read_text(encoding="utf-8")), results["key"])
+    print("cut-offs:", "the stricter ones" if strict.is_file() else "the older ones from training (no strict_cutoffs.json in this folder)")
+    found = mistakes(frame, scores, cutoffs, args.use)
     print(f"{len(found):,} mistakes in {len(frame):,} validation rows, using the model for {args.use}\n")
     for kind, part in summary(frame, found, args.use).groupby("mistake"):
         print(f"{kind}: {part['rows'].sum():,}")
