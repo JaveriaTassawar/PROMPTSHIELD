@@ -234,7 +234,11 @@ def analyze_prompt(
                 status=harmful.status,
                 category=harmful.category,
                 decidedBy=harmful.decided_by,
-                mentionsSelfHarm=harmful.status != "flagged" and mentions_self_harm(payload.prompt),
+                mentionsSelfHarm=(
+                    harmful.status != "flagged"
+                    or (harmful.decided_by == "model" and harmful.category != "self_harm")
+                )
+                and mentions_self_harm(payload.prompt),
             )
             if harmful
             else None

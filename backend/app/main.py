@@ -35,6 +35,7 @@ from app.routers import (
     simulation,
     tutorials,
 )
+from app.services import harmful_model
 
 API_TITLE = "PromptShield API"
 API_VERSION = "0.1.0"
@@ -48,6 +49,7 @@ API_DESCRIPTION = (
 def create_app() -> FastAPI:
     """Build and configure the application."""
     settings = get_settings()
+    harmful_model.start()  # does nothing unless switched on
 
     app = FastAPI(
         title=API_TITLE,

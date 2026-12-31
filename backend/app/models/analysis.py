@@ -79,7 +79,7 @@ DECIDED_BY = ("model", "rule", "security-rule")
 
 # The separate harmful-content check (services/harmful_content.py).
 HARMFUL_STATUSES = ("flagged", "not_flagged", "unavailable")
-HARMFUL_CATEGORIES = ("violence", "self_harm")
+HARMFUL_CATEGORIES = ("violence", "self_harm", "hate", "sexual", "illegal")
 
 # Severity implied by classification when the caller does not supply one.
 # Safe is always Low; attacks default to High and may be downgraded by the

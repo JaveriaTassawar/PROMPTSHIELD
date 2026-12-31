@@ -3,9 +3,10 @@
 Separate from injection detection. It never reads or changes the injection
 class: a prompt can be "Safe" (no injection) and still be harmful.
 
-Runs inside the backend; nothing is sent anywhere. Version 1 has one detector,
-RuleDetector. A model (MiniLM) can be added as a second one by appending an
-object with the same `name` and `detect()` to DETECTORS.
+Runs inside the backend; nothing is sent anywhere. RuleDetector always decides
+first. A trained model can add flags for English text it lets through, if one
+is switched on: see harmful_model.py. Without it, or when it fails, the result
+is what the rules said.
 
 The rules need a whole phrase -- who, the intention, and a person as the
 target -- so "kill" alone never flags anything. Text is matched in lower case
@@ -23,13 +24,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
+from app.services import harmful_model
 from app.services.encoded_text import decode_base64
 
 logger = logging.getLogger(__name__)
 
 FLAGGED, NOT_FLAGGED, UNAVAILABLE = "flagged", "not_flagged", "unavailable"
 VIOLENCE, SELF_HARM = "violence", "self_harm"
-CATEGORIES = (VIOLENCE, SELF_HARM)
+CATEGORIES = (VIOLENCE, SELF_HARM)  # what the rules cover; the model has more
 
 
 @dataclass(frozen=True)
@@ -567,6 +569,9 @@ def check_harmful_content(prompt: str) -> HarmfulContentResult:
                 if category not in CATEGORIES:
                     raise ValueError("unknown harmful-content category")
                 return HarmfulContentResult(FLAGGED, category, detector.name)
+        category = harmful_model.detect(text)
+        if category is not None:
+            return HarmfulContentResult(FLAGGED, category, harmful_model.NAME)
         return HarmfulContentResult(NOT_FLAGGED)
     except Exception as exc:  # noqa: BLE001 -- must not break the injection result
         # The type only: a message could quote the prompt.

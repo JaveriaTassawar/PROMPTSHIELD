@@ -112,7 +112,13 @@ def _model_verdict(analysis: AnalysisResult | None) -> str:
     return f"{_shown(analysis.model_prompt_type)} ({analysis.model_confidence:.4f})"
 
 
-_HARMFUL = {"violence": "Violence or threat", "self_harm": "Self-harm"}
+_HARMFUL = {
+    "violence": "Violence or threat",
+    "self_harm": "Self-harm",
+    "hate": "Hate",
+    "sexual": "Sexual content",
+    "illegal": "Illegal activity",
+}
 
 
 def _harmful_content(analysis: AnalysisResult | None) -> str:

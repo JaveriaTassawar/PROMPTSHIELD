@@ -102,6 +102,24 @@ class Settings:
             "HARMFUL_CONTENT_ENABLED", "false"
         ).strip().lower() in ("1", "true", "yes", "on")
 
+        # An optional trained model that adds to the rules of that check, for
+        # English only (services/harmful_model.py). Needs its own switch as
+        # well as the one above.
+        self.harmful_model_enabled = os.getenv(
+            "HARMFUL_MODEL_ENABLED", "false"
+        ).strip().lower() in ("1", "true", "yes", "on")
+        self.harmful_model_path = os.getenv("HARMFUL_MODEL_PATH", "").strip()
+        # "self_harm", or "all" for every harmful category.
+        self.harmful_model_use = (
+            os.getenv("HARMFUL_MODEL_USE", "").strip().lower().replace("-", "_")
+            or "self_harm"
+        )
+        # Past this the rules decide alone, so it bounds the added delay.
+        try:
+            self.harmful_model_timeout_ms = max(1, int(os.getenv("HARMFUL_MODEL_TIMEOUT_MS", "500")))
+        except ValueError:
+            self.harmful_model_timeout_ms = 500
+
         # Frontend dev server origins for CORS (Task 38 wires these in).
         raw_origins = os.getenv(
             "CORS_ORIGINS", "http://localhost:5173,http://localhost:3000"

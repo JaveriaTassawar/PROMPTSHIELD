@@ -42,6 +42,24 @@ describe('Harmful-content result', () => {
     expect(within(result).queryByText(/scan complete/i)).not.toBeInTheDocument()
   })
 
+  it.each(['hate', 'sexual', 'illegal'])('%s, from the model: its own warning and advice', async (category) => {
+    const result = await analyse({ ...SAFE, harmfulContent: { ...flagged(category), decidedBy: 'model' } })
+
+    const warning = within(result).getByRole('group', { name: 'Harmful content warning' })
+    expect(warning).toHaveTextContent(HARMFUL_CATEGORIES[category].label)
+    expect(warning).not.toHaveTextContent('detects clear threats and self-harm')
+    expect(result.querySelector('.text-safe, .bg-safe')).toBeNull()
+    expect(screen.getByRole('region', { name: /security guidance/i })).toHaveTextContent(HARMFUL_CATEGORIES[category].guidance.intro)
+    expect(within(result).queryByRole('note', { name: 'Support' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the support note when the model flags something else and self-harm is mentioned', async () => {
+    const result = await analyse({ ...SAFE, harmfulContent: { ...flagged('illegal'), decidedBy: 'model', mentionsSelfHarm: true } })
+
+    expect(within(result).getByRole('group', { name: 'Harmful content warning' })).toBeInTheDocument()
+    expect(within(result).getByRole('note', { name: 'Support' })).toHaveTextContent(SUPPORT_NOTE.title)
+  })
+
   it('Aria is supportive about self-harm, with no "Don’t" list', async () => {
     await analyse({ ...SAFE, harmfulContent: flagged('self_harm') })
     const aria = screen.getByRole('region', { name: /security guidance/i })

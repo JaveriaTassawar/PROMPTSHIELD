@@ -73,6 +73,8 @@ def _ignore_local_dotenv(monkeypatch):
     # Importing the app has already copied .env into the environment, and a
     # local .env may switch this check on.
     monkeypatch.delenv("HARMFUL_CONTENT_ENABLED", raising=False)
+    for name in ("ENABLED", "PATH", "USE", "TIMEOUT_MS"):
+        monkeypatch.delenv(f"HARMFUL_MODEL_{name}", raising=False)
 
     from app.core.config import get_settings
 

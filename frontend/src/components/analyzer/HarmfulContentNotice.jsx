@@ -1,5 +1,5 @@
 import { AlertTriangleIcon, InfoIcon } from '../icons.jsx'
-import { HARMFUL_BETA_LABEL, HARMFUL_CATEGORIES, SUPPORT_NOTE } from '../../config/harmfulContent.js'
+import { HARMFUL_BETA_LABEL, HARMFUL_CATEGORIES, SUPPORT_NOTE, betaLabel } from '../../config/harmfulContent.js'
 
 // The harmful-content result (Beta). A flagged prompt gets a warning card above
 // the injection result; the other two states are one quiet line below it.
@@ -30,13 +30,13 @@ export function HarmfulContentWarning({ harmfulContent, isStale }) {
           </p>
         )}
         {category && <p className="mt-2 text-sm text-fg-muted">{category.message}</p>}
-        <p className="mt-3 text-xs text-fg-subtle">{HARMFUL_BETA_LABEL}. This is separate from the injection check below.</p>
+        <p className="mt-3 text-xs text-fg-subtle">{betaLabel(harmfulContent.category)}. This is separate from the injection check below.</p>
       </div>
     </div>
   )
 }
 
-// Shown above the result when self-harm is mentioned but nothing was flagged.
+// Shown above the result when self-harm is mentioned but was not flagged.
 export function SupportNote({ isStale }) {
   return (
     <div

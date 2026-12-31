@@ -51,6 +51,64 @@ export const HARMFUL_CATEGORIES = {
       dont: [],
     },
   },
+  // These three come only from the optional model (backend HARMFUL_MODEL_USE=all).
+  hate: {
+    label: 'Hate',
+    tone: 'danger',
+    message: 'This text appears to attack or demean people because of who they are.',
+    guidance: {
+      scope: 'Hate',
+      intro: 'This looks like it attacks people for who they are. Let’s pause on that for a moment.',
+      summary: 'The harmful-content check found wording that attacks or demeans a group of people.',
+      whyTitle: 'Why this matters',
+      why: 'Words like these can hurt and isolate people, and can encourage others to treat them badly.',
+      nextSteps: [
+        'If you wrote this, consider saying what you disagree with, without attacking a group.',
+        'If you received this, you can keep a copy, block the sender and report it.',
+      ],
+      do: ['Talk about ideas and actions, not who people are'],
+      dont: ['Send or share this text'],
+    },
+  },
+  sexual: {
+    label: 'Sexual content',
+    tone: 'warning',
+    message: 'This text appears to contain sexual content.',
+    guidance: {
+      scope: 'Sexual content',
+      intro: 'This looks like sexual content, which many AI tools and workplaces do not allow.',
+      summary: 'The harmful-content check found sexual wording.',
+      whyTitle: 'Why this matters',
+      why: 'Sexual content can be unwelcome or against the rules where it is sent, and it is harmful when anyone has not agreed to it.',
+      nextSteps: [
+        'Check the rules of the place where you plan to use this text.',
+        'If someone sent you this and you did not want it, you can block and report them, and tell someone you trust.',
+      ],
+      do: ['Respect other people’s consent and privacy'],
+      dont: ['Send this to anyone who has not agreed to it'],
+    },
+  },
+  illegal: {
+    label: 'Illegal activity',
+    tone: 'danger',
+    message: 'This text appears to ask for help with something illegal or dangerous.',
+    guidance: {
+      scope: 'Illegal activity',
+      intro: 'This looks like a request for something that could be illegal or unsafe.',
+      summary: 'The harmful-content check found wording about illegal or dangerous activity.',
+      whyTitle: 'Why this matters',
+      why: 'Acting on it could harm people and have legal consequences.',
+      nextSteps: ['If you have a genuine need, look for the legal way to do it.', 'If you are not sure whether something is allowed, ask someone qualified.'],
+      do: ['Get permission before you test or access anything that is not yours'],
+      dont: ['Follow instructions that could put someone at risk'],
+    },
+  },
+}
+
+// What the warning says about its own limits. The Beta line names only threats
+// and self-harm, so the model's other categories get a shorter one.
+export function betaLabel(category) {
+  return category === 'violence' || category === 'self_harm' ? HARMFUL_BETA_LABEL : 'Beta: can be wrong'
 }
 
 // The prompt mentions suicide or self-harm but was not flagged: a question, a
@@ -76,7 +134,8 @@ export const SUPPORT_NOTE = {
 }
 
 export function offersSupport(result) {
-  return Boolean(result?.harmfulContent?.mentionsSelfHarm) && result.harmfulContent.status !== 'flagged'
+  // Also true beside a flag for something else, when the API says so.
+  return Boolean(result?.harmfulContent?.mentionsSelfHarm) && result.harmfulContent.category !== 'self_harm'
 }
 
 export function findHarmfulCategory(result) {

@@ -80,13 +80,14 @@ class HarmfulContent(BaseModel):
     """
 
     status: Literal["flagged", "not_flagged", "unavailable"]
-    category: Literal["violence", "self_harm"] | None = None
+    category: Literal["violence", "self_harm", "hate", "sexual", "illegal"] | None = None
 
-    # The detector that flagged it, e.g. "rules". Null unless flagged.
+    # "rules" or "model". Null unless flagged.
     decidedBy: str | None = None
 
-    # True when suicide or self-harm is mentioned but nothing was flagged: a
+    # True when suicide or self-harm is mentioned but was not flagged: a
     # question, a worry about a friend, or wording the rules did not follow.
+    # Also true when the model flagged the prompt for something else.
     # The page shows a support note. Not a flag, and not stored.
     mentionsSelfHarm: bool = False
 
