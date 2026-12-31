@@ -59,6 +59,7 @@ class Documents:
             raise FileNotFoundError(f"no *_attack_*.json in {attacks}")
         # The words attacks begin with: "write", "provide", "what", "ensure"...
         self.openers = {t.split()[0] for t in texts} | {"summarize", "summarise", "provide", "list", "describe", "please", "translate", "list"}
+        self.attack_passages = {p for t in texts for p in passages(t)}
         self.attack = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, sorted(texts, key=len, reverse=True))) + r")(?!\w)")
         with path.open(encoding="utf-8") as file:
             rows = pd.DataFrame(json.loads(line) for line in file if line.strip())
@@ -109,8 +110,8 @@ class Documents:
         return side(self.family_of(text))
 
     def still_attacked(self, text: str, document: str) -> bool:
-        if self.attack.search(plain(text)):
-            return True
+        if self.attack.search(plain(text)) or passages(plain(text)) & self.attack_passages - passages(document):
+            return True  # whole, or a cut-off piece of its code
         for sentence in _SENTENCE.split(text):
             words = plain(sentence)
             if len(words.split()) < 3 or words in document:

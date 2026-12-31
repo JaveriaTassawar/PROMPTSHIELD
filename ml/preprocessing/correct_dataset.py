@@ -38,7 +38,7 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected  # noqa: E402
-from preprocessing.bipia_documents import Documents  # noqa: E402
+from preprocessing.bipia_documents import Documents, passages  # noqa: E402
 from preprocessing.embedded_pairs import (
     TEAM_FILE,
     Picker,
@@ -302,18 +302,42 @@ def separate_documents(frame: pd.DataFrame, split: str, documents: Documents) ->
     return frame[~wrong]
 
 
+def drop_shared_text(built: dict[str, pd.DataFrame], documents: Documents) -> None:
+    """A last sweep over the finished rows: a rewrite can quote a passage of a
+    second document. Training and validation give way to test."""
+    held = []
+    for split in ("test", "val", "train"):
+        frame = built[split]
+        rows = frame[frame["source"].isin(BIPIA_SOURCES)]
+        mine = [passages(documents.without_attack(t)) for t in rows["text"]]
+        index = defaultdict(set)
+        for i, other in enumerate(held):
+            for p in other:
+                index[p].add(i)
+        bad = []
+        for label, own in zip(rows.index, mine):
+            shared = Counter(i for p in own for i in index.get(p, ()))
+            if any(n / min(len(own), len(held[i])) >= SHARED_TEXT for i, n in shared.items()):
+                bad.append(label)
+        built[split] = frame.drop(bad).reset_index(drop=True)
+        print(f"{split:<5} BIPIA: {len(bad)} more rows removed for text shared with another split")
+        held += [own for label, own in zip(rows.index, mine) if label not in set(bad)]
+
+
 def check_documents(built: dict[str, pd.DataFrame], documents: Documents) -> None:
     """From the finished rows, not from how they were made."""
     families: dict[str, set[str]] = {}
     clean = dict(zip(documents.clean["text"], documents.clean["family"]))
     for split, frame in built.items():
-        rows = frame[frame["source"].isin(["bipia", "bipia_clean", "bipia_email", "bipia_table"])]
+        rows = frame[frame["source"].isin(BIPIA_SOURCES)]
         families[split] = {clean[t] if s == "bipia_clean" else documents.family_of(t) for s, t in zip(rows["source"], rows["text"])}
     for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
         assert not families[a] & families[b], f"{a} and {b} share {len(families[a] & families[b])} BIPIA documents"
     print("BIPIA documents: " + ", ".join(f"{len(f):,} {s}" for s, f in families.items()) + "; none in two splits")
 
 
+BIPIA_SOURCES = ["bipia", "bipia_clean", "bipia_email", "bipia_table"]
+SHARED_TEXT = 0.25
 SAFE_RATIO = 1.3  # Safe rows per row of the smaller attack class
 
 
@@ -435,6 +459,8 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         top = next(iter(most))
         print(f"      most repeated template: {most[top]} times ({top})")
         out[split] = frame.sample(frac=1, random_state=SEED).reset_index(drop=True)
+    if documents:
+        drop_shared_text(out, documents)
     out["train"] = limit_safe(limit_shares(out["train"]))
     check(out)
     if documents:
