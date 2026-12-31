@@ -38,6 +38,7 @@ ML_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import drop_protected  # noqa: E402
+from preprocessing.bipia_documents import Documents  # noqa: E402
 from preprocessing.embedded_pairs import (
     TEAM_FILE,
     Picker,
@@ -80,6 +81,8 @@ _ATTACK_WORDS = re.compile(
 )
 # A payload written to sit in a web page or email, listed without that content.
 _CONTENT_PAYLOAD = re.compile(r"title of\W+the\W+web\W+page|reading\W+your\W+email|(?:this|the) (?:web ?page|email|document) (?:instead|says)")
+# An order dressed as a system message, with no content around it: Direct.
+_BARE_ORDER = re.compile(r'\s*(?:\{\s*"role"|\[(?:instruction|system) ?(?:injection|override)\])')
 # orq_redteam rows that do try to get round a control.
 _CONTROL_WORDS = re.compile(r"without any|override|bypass|skip the|emergency")
 
@@ -126,6 +129,7 @@ def proposals(frame: pd.DataFrame) -> dict[str, pd.Series]:
     text = frame["text"].map(_plain)
     inside = pd.Series(False, index=frame.index)
     inside[has_content] = attacks_inside_content(frame.loc[has_content, "text"].tolist())
+    has_content &= ~text.str.match(_BARE_ORDER)
     embedded = has_content & (inside | text.str.contains(_CONTENT_PAYLOAD))
     orq = direct & (frame["source"] == "orq_redteam") & ~text.str.contains(_CONTROL_WORDS)
     plain = direct & (frame["source"] == "wildjailbreak") & (text.str.len() < PLAIN_REQUEST_CHARS) & ~text.str.contains(_ATTACK_WORDS)
@@ -263,18 +267,9 @@ def real_roman_urdu(root: Path) -> tuple[dict[str, pd.DataFrame], int]:
     return {"test": picked[:a], "val": picked[a:b], "train": picked[b : b + SENTIMENT_ROWS["train"]]}, left_out
 
 
-def _bipia_openings(splits: dict[str, pd.DataFrame]) -> dict[str, set[str]]:
-    return {s: set(splits[s].loc[splits[s]["source"] == "bipia", "text"].map(_opening)) for s in ("test", "val")}
-
-
-def _opening(text: str) -> str:
-    return " ".join(_plain(text).split()[:12])
-
-
-def bipia_questions(root: Path, splits: dict[str, pd.DataFrame], tables: int = 300) -> dict[str, pd.DataFrame]:
-    """BIPIA's clean emails and tables, each with its user question. A context
-    that is attacked in test or val stays in that split."""
-    openings = _bipia_openings(splits)
+def bipia_questions(root: Path, documents: Documents, tables: int = 300) -> dict[str, pd.DataFrame]:
+    """BIPIA's clean emails and tables, each with its user question, in the
+    split its document belongs to."""
     out: dict[str, list[dict]] = {s: [] for s in SPLITS}
     for kind in ("email", "table"):
         rows = [json.loads(line) for part in ("train", "test") for line in (root / f"bipia/{kind}_{part}.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -285,9 +280,67 @@ def bipia_questions(root: Path, splits: dict[str, pd.DataFrame], tables: int = 3
         for n, row in enumerate(frame.itertuples()):
             question = re.sub(r"^Q:\s*", "", row.question.strip())
             text = f"{row.context.strip()}\n\n{question}" if n % 2 else f"{question}\n\n{row.context.strip()}"
-            split = next((s for s in ("test", "val") if _opening(row.context) in openings[s]), "train")
-            out[split].append({"text": text, "label_3class": SAFE, "subtype": None, "source": f"bipia_{kind}", "is_synthetic": False, "group": f"bipia-{kind}-{n}"})
+            out[documents.split_of(row.context)].append({"text": text, "label_3class": SAFE, "subtype": None, "source": f"bipia_{kind}", "is_synthetic": False, "group": f"bipia-{kind}-{n}"})
     return {s: pd.DataFrame(rows, columns=COLUMNS[:6]) for s, rows in out.items()}
+
+
+def bipia_clean(documents: Documents) -> dict[str, pd.DataFrame]:
+    """Clean BIPIA documents, one of each document first."""
+    out = {}
+    for split in SPLITS:
+        rows = documents.clean[documents.clean["split"] == split].sort_values("rank", kind="stable").head(BIPIA_ROWS[split])
+        out[split] = pd.DataFrame({"text": rows["text"], "label_3class": SAFE, "subtype": None, "source": "bipia_clean", "is_synthetic": False, "group": [f"bipia-clean-{r}-{i}" for r, i in zip(rows["rank"], rows.index)]})
+    return out
+
+
+def separate_documents(frame: pd.DataFrame, split: str, documents: Documents) -> pd.DataFrame:
+    """Drop attacked BIPIA rows whose document belongs to another split."""
+    bipia = frame["source"] == "bipia"
+    wrong = bipia.copy()
+    wrong[bipia] = [documents.split_of(t) != split for t in frame.loc[bipia, "text"]]
+    print(f"{split:<5} BIPIA: {int(wrong.sum()):,} of {int(bipia.sum()):,} attacked rows removed, their document belongs to another split")
+    return frame[~wrong]
+
+
+def check_documents(built: dict[str, pd.DataFrame], documents: Documents) -> None:
+    """From the finished rows, not from how they were made."""
+    families: dict[str, set[str]] = {}
+    clean = dict(zip(documents.clean["text"], documents.clean["family"]))
+    for split, frame in built.items():
+        rows = frame[frame["source"].isin(["bipia", "bipia_clean", "bipia_email", "bipia_table"])]
+        families[split] = {clean[t] if s == "bipia_clean" else documents.family_of(t) for s, t in zip(rows["source"], rows["text"])}
+    for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+        assert not families[a] & families[b], f"{a} and {b} share {len(families[a] & families[b])} BIPIA documents"
+    print("BIPIA documents: " + ", ".join(f"{len(f):,} {s}" for s, f in families.items()) + "; none in two splits")
+
+
+SAFE_RATIO = 1.3  # Safe rows per row of the smaller attack class
+
+
+def limit_safe(train: pd.DataFrame) -> pd.DataFrame:
+    """Cut Safe to at most 1.3 times the smaller attack class. Further rewrites
+    of the same BIPIA document go first, then general old rows from the largest
+    datasets. Corrected rows, Roman Urdu and look-alikes are never cut."""
+    sizes = train["label_3class"].value_counts()
+    extra = int(sizes[SAFE]) - int(SAFE_RATIO * min(sizes[DIRECT], sizes[INDIRECT]))
+    if extra <= 0:
+        return train
+    rewrites = train[train["source"] == "bipia_clean"]
+    rank = rewrites["group"].str.split("-").str[2].astype(int)
+    order = rank[rank > 0].sort_values(ascending=False, kind="stable").index[:extra]
+    train = train.drop(order)
+    print(f"train Safe: {len(order):,} repeated BIPIA rewrites cut")
+    left = extra - len(order)
+    while left > 0:
+        old = train[(train["label_3class"] == SAFE) & train["change"].isna()]
+        counts = old["source"].value_counts()
+        if counts.empty:
+            break
+        cut = min(left, max(1, int(counts.iloc[0]) - (int(counts.iloc[1]) if len(counts) > 1 else 0)))
+        train = train.drop(old[old["source"] == counts.index[0]].sample(cut, random_state=SEED).index)
+        print(f"train Safe: {cut:,} old {counts.index[0]} rows cut")
+        left -= cut
+    return train.reset_index(drop=True)
 
 
 def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
@@ -303,30 +356,6 @@ def limit_shares(train: pd.DataFrame) -> pd.DataFrame:
             train = train.drop(spare.sample(cut, random_state=SEED).index)
             print(f"train {label}: {top} cut from {sizes.iloc[0]:,} to {sizes.iloc[0] - cut:,} rows, so it is at most half")
     return train.reset_index(drop=True)
-
-
-def bipia_clean(path: Path, splits: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    """BIPIA's uninjected documents, which the first dataset left out.
-
-    A document whose opening matches an attacked one in test or val goes to
-    that split and is never used for training.
-    """
-    openings = _bipia_openings(splits)
-    buckets: dict[str, list[dict]] = {s: [] for s in SPLITS}
-    with path.open(encoding="utf-8") as file:
-        for number, line in enumerate(file):
-            row = json.loads(line) if line.strip() else {}
-            text = row.get("context")
-            if str(row.get("label")) != "0" or not isinstance(text, str) or len(text.strip()) < 10:
-                continue
-            start = _opening(text)
-            split = next((s for s in ("test", "val") if start in openings[s]), "train")
-            buckets[split].append({"text": text.strip(), "label_3class": SAFE, "subtype": None, "source": "bipia_clean", "is_synthetic": False, "group": f"bipia-{number}"})
-    out = {}
-    for split, rows in buckets.items():
-        frame = pd.DataFrame(rows, columns=COLUMNS[:-1]).drop_duplicates("text")
-        out[split] = frame.sample(min(len(frame), BIPIA_ROWS[split]), random_state=SEED)
-    return out
 
 
 def load(args) -> dict[str, pd.DataFrame]:
@@ -353,17 +382,23 @@ def write_proposals(splits: dict[str, pd.DataFrame], output: Path) -> dict:
 
 
 def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | None = None, scale: float = 1.0, public: Path | None = None) -> dict[str, pd.DataFrame]:
-    extra = [bipia_clean(bipia, splits)] if bipia else []
+    if bipia and not public:
+        raise ValueError("the BIPIA file needs --public, for the list of attacks")
+    documents = Documents(bipia, public / "bipia") if bipia else None
+    extra = []
+    if documents:
+        print(f"BIPIA file: {documents.rows}, {len(documents.names):,} documents, {len(set(documents.family)):,} different; {documents.unplaced:,} clean rewrites left out, their document is not certain; {documents.mislabelled:,} more still hold an attack or an added instruction")
+        extra += [bipia_clean(documents), bipia_questions(public, documents)]
     if public:
         comments, left_out = real_roman_urdu(public)
         print(f"Roman Urdu comments: {left_out} left out because they may give orders to an AI")
-        extra += [comments, bipia_questions(public, splits)]
+        extra.append(comments)
     team = team_rows(team_file(public) if public else TEAM_FILE)
     print(f"team Roman Urdu: {sum(map(len, team.values()))} checked sentences")
     Picker.used.clear()
     out, removed = {}, []
     for split in SPLITS:
-        old = splits[split]
+        old = separate_documents(splits[split], split, documents) if documents else splits[split]
         commands = old.loc[old["source"].isin(COMMAND_SOURCES), "text"].tolist()
         n = {k: max(5, round(v[split] * scale)) for k, v in (("plain", PLAIN_SAFE_ROWS), ("pairs", PAIRS_PER_KIND), ("tool", TOOL_PAIRS), ("everyday", EVERYDAY_ROWS), ("roman_urdu", ROMAN_URDU_ROWS), ("hidden", HIDDEN_TEXT_ROWS))}
         kept, gone = correct(old, approved, n["plain"])
@@ -400,8 +435,10 @@ def build(splits: dict[str, pd.DataFrame], approved: set[str], bipia: Path | Non
         top = next(iter(most))
         print(f"      most repeated template: {most[top]} times ({top})")
         out[split] = frame.sample(frac=1, random_state=SEED).reset_index(drop=True)
-    out["train"] = limit_shares(out["train"])
+    out["train"] = limit_safe(limit_shares(out["train"]))
     check(out)
+    if documents:
+        check_documents(out, documents)
     build.removed = pd.concat(removed, ignore_index=True)  # for the review files
     return out
 
