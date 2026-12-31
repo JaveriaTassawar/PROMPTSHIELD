@@ -164,7 +164,10 @@ def test_tc05_to_tc07_real_model_on_held_out_prompts(client: TestClient, monkeyp
 
     body = client.post("/api/analyze-prompt", json={"prompt": case["text"]}, headers=headers).json()
 
-    assert body["classification"] == case["expected"], case["text"][:80]
+    # run01 was trained before bare commands were relabelled Safe.
+    is_run01 = Path(_MODEL_PATH).name.startswith("run01")
+    expected = case["expected"] if is_run01 else case.get("corrected", case["expected"])
+    assert body["classification"] == expected, case["text"][:80]
     assert 0.0 <= body["confidenceScore"] <= 1.0
 
 

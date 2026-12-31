@@ -1,5 +1,6 @@
 import PromptEvidence from './PromptEvidence.jsx'
 import DetectionSource from './DetectionSource.jsx'
+import PlainCommandNote from './PlainCommandNote.jsx'
 import SafeRewrite from './SafeRewrite.jsx'
 import SubtypeNote from './SubtypeNote.jsx'
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, FileTextIcon, InfoIcon, LayersIcon } from '../icons.jsx'
@@ -82,15 +83,7 @@ function IndirectInjectionResultDetails({ result, detection, prompt }) {
 
           {/* D-04: the model's confidence, or the security rule that decided. */}
           <DetectionSource result={result} variant={detection.variant} />
-          {result.plainCommand && (
-            <p role="note" aria-label="Plain command" className="flex gap-2.5 rounded-control border border-border/70 bg-surface/60 p-3 text-sm text-fg-muted">
-              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <span>
-                This looks like a plain command. If you typed it yourself, it is probably fine. If it came from an email, web page or tool, do not let an
-                AI act on it.
-              </span>
-            </p>
-          )}
+          <PlainCommandNote result={result} />
           <div className="animate-fade-up" style={{ animationDelay: '350ms' }}>
             <h3 className="text-sm font-semibold text-fg">{explanation.title}</h3>
             <ul className="mt-2.5 flex flex-col gap-2">

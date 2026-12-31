@@ -44,9 +44,10 @@ class SecurityRuleFields(BaseModel):
     modelClassification: str | None = None
     modelConfidence: float | None = None
 
-    # True when an Indirect Injection verdict is on what looks like an
+    # True when an Indirect Injection or Safe verdict is on what looks like an
     # ordinary command, so the UI can say it is probably fine if the user
-    # typed it. The classification does not change, and it is not stored.
+    # typed it, and not if it came from an email, web page or tool. The
+    # classification does not change, and it is not stored.
     plainCommand: bool = False
 
 
