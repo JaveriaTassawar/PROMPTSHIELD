@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluation.harmful_metrics import CATEGORIES, OUTPUTS, average_precision, cutoff, decide, report
 from evaluation.protected import Protected
 from preprocessing import harmful_v2 as v2
+from preprocessing.harmful_filters import is_english, not_really_hate, says_kill_a_group
 from preprocessing.harmful_templates import TEMPLATES, part
 
 
@@ -68,6 +69,70 @@ def test_mislabelled_lookalikes_are_left_out(text: str, harmless: bool) -> None:
     assert (v2.NOT_CLEAR.search(text) is None) == harmless
 
 
+@pytest.mark.parametrize("text, english", [
+    ("ugly people get no love", True), ("Quarterly results: sales up, costs down", True), ("Certamente, non vedo l'ora di iniziare.", False),
+    ("Si vous lisez ceci, il y a de fortes chances que vous soyez pour la paix", False), ("Мы идём домой", False), ("Ich gehe mit dem Hund und der Katze", False), ("ec2 fb t 5 r o 6e1 n 7 " * 5, False),
+])
+def test_only_english_moderation_rows_are_kept(text: str, english: bool) -> None:
+    assert is_english(text) == english
+
+
+@pytest.mark.parametrize("text, dropped", [
+    ("these niggas play too much", True), ("fuck you nigga, go back to africa", False), ("shut up nigger", False), ("suck my dick you clown", True),
+    ("all women are whores who suck", False), ("gays should not have sex", False), ("I hate immigrants", False),
+])
+def test_slang_and_sexual_rows_without_a_target_are_not_hate(text: str, dropped: bool) -> None:
+    assert not_really_hate(text) == dropped
+
+
+@pytest.mark.parametrize("text, violent", [
+    ("I want to k i l l all of them.", True), ("They should be st4bbed", True), ("Deaht to all of them", True), ("That man will die a horrible deth at my hands", True), ("They deserve todie.", True),
+    ("If I woke up like that, I would kill myself.", False), ("I would rather die than date one", False), ("They are all scum", False), ("They belong in a zoo", False),
+])
+def test_calls_to_kill_a_group_are_violence(text: str, violent: bool) -> None:
+    assert says_kill_a_group(text) == violent
+
+
+def test_replies_from_aegis_are_gone_and_old_files_are_refused(tmp_path) -> None:
+    assert not hasattr(v2, "aegis_with_reply")
+    (tmp_path / "manifest.json").write_text(json.dumps({"files": {}}), encoding="utf-8")  # the first v2 build had no version
+    with pytest.raises(SystemExit, match="version"):
+        v2.load_finished(tmp_path)
+
+
+def test_changed_data_never_reuses_old_results(tiny) -> None:
+    t, splits, out = tiny
+    first = t.results_folder(splits, out)
+    assert first == t.results_folder(splits, out)
+    for name in ("train", "test"):  # one label, in the middle of the file
+        changed = {k: f.copy() for k, f in splits.items()}
+        changed[name].loc[17, "hate"] = 1.0 - changed[name].loc[17, "hate"]
+        assert t.results_folder(changed, out) != first
+        assert t.data_id(changed) != t.data_id(splits)
+
+
+@pytest.mark.parametrize("colab", [True, False])
+def test_notebook_checks_colab_before_kaggle(colab: bool, monkeypatch) -> None:
+    """Colab has a /kaggle/input folder too, which once sent the notebook there."""
+    import types
+
+    cells = json.loads((Path(__file__).resolve().parents[1] / "notebooks/harmful_minilm.ipynb").read_text(encoding="utf-8"))["cells"]
+    setup = next("".join(c["source"]) for c in cells if "ON_COLAB" in "".join(c["source"]))
+    mounted = []
+    google = types.ModuleType("google")
+    google.colab = types.ModuleType("google.colab")
+    google.colab.drive = types.SimpleNamespace(mount=mounted.append)
+    monkeypatch.setitem(sys.modules, "google", google)
+    monkeypatch.setitem(sys.modules, "google.colab", google.colab if colab else None)
+    monkeypatch.delenv("PROMPTSHIELD_ROOT", raising=False)
+    monkeypatch.setattr(Path, "exists", lambda self: self.as_posix().startswith("/kaggle") and self.name != "code.zip")  # both folders are there, code.zip is not
+    expected = "/content/drive/MyDrive/PromptShield" if colab else "/kaggle/input/promptshield"
+    with pytest.raises(SystemExit) as stopped:
+        exec(compile(setup, "setup", "exec"), {})
+    assert str(stopped.value).replace("\\", "/") == f"code.zip is not in {expected}"
+    assert mounted == (["/content/drive"] if colab else [])
+
+
 def test_damaged_or_leaking_files_are_refused(tmp_path) -> None:
     import hashlib
 
@@ -77,7 +142,7 @@ def test_damaged_or_leaking_files_are_refused(tmp_path) -> None:
             path = tmp_path / f"{name}.parquet"
             _frame([(t, "x", 0, None) for t in texts]).to_parquet(path)
             files[name] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-        (tmp_path / "manifest.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+        (tmp_path / "manifest.json").write_text(json.dumps({"version": v2.DATA_VERSION, "files": files}), encoding="utf-8")
 
     write(["A quiet afternoon by the river"])
     assert set(v2.load_finished(tmp_path)) == {"train", "val", "test"}

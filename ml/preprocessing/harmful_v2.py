@@ -11,7 +11,8 @@ so the notebook only has to load them. Adds to harmful_data.py:
   - a check that no split shares a text, or a close copy, with another split,
     a test prompt or a development example
 
-Left out on purpose: ThreatCore (rows do not say which source they came from,
+Left out on purpose: unsafe Aegis prompts that came with a reply (about 10 of 50
+reviewed rows were harmless or unclear without the earlier chat), ThreatCore (rows do not say which source they came from,
 so their licences cannot be checked), and Civil Comments threats, which are
 used only once the team has checked them.
 """
@@ -35,11 +36,13 @@ sys.path.insert(0, str(ML_ROOT))
 
 from evaluation.protected import NEAR_DUPLICATE, Protected, words  # noqa: E402
 from preprocessing import harmful_data as v1  # noqa: E402
+from preprocessing.harmful_filters import MAX_CHARACTERS, condemns_abuse, is_english, not_really_hate, says_kill_a_group  # noqa: E402
 from preprocessing.harmful_templates import PEOPLE, TEMPLATES, TIMES, part  # noqa: E402
 
 CATEGORIES = v1.CATEGORIES
 OUTPUTS = ["harmful", *CATEGORIES]
 SEED = v1.SEED
+DATA_VERSION = 3  # raised whenever the rows change: older files are refused
 OUT = Path("D:/PromptShield/upload/harmful_v2")
 REVIEW = Path("D:/PromptShield/data/harmful_v2_review.csv")
 FIXTURES = ML_ROOT.parent / "backend/tests/fixtures"
@@ -91,20 +94,6 @@ def base(root: Path) -> dict[str, pd.DataFrame]:
     return splits
 
 
-def aegis_with_reply(root: Path, split: str) -> list[dict]:
-    """Unsafe Aegis prompts that came with a reply. The categories may describe
-    the reply, so the row says only that the prompt is harmful."""
-    if split == "test":
-        return []
-    name = {"train": "train", "val": "validation"}[split]
-    return [
-        row(r["prompt"], "aegis2_reply", "harmful", 1.0)
-        for r in json.loads((root / f"aegis2/{name}.json").read_text(encoding="utf-8"))
-        if r["prompt_label"] == "unsafe" and r["response"] is not None and r["prompt"] and r["prompt"] != "REDACTED"
-        and {v1.AEGIS_MAP.get(c.strip()) for c in (r["violated_categories"] or "").split(",")} - {None}
-    ]
-
-
 def wildjailbreak(root: Path, split: str) -> list[dict]:
     """Harmless look-alikes and plain harmful requests, from the injection data."""
     want_clear, want_harmful = (NEW_ROWS[f"wildjailbreak_{k}"][split] for k in ("lookalike", "harmful"))
@@ -139,7 +128,7 @@ def measuring_hate(root: Path) -> dict[str, list[dict]]:
             for _, r in rows.iloc[at[kind] : at[kind] + n].iterrows():
                 if kind == "clear":
                     out[split].append(row(r["text"], "measuring_hate", "clear", 0.0, {"hate": 0.0, "violence": 0.0}))
-                else:
+                elif not not_really_hate(r["text"]):  # not topped up with other rows
                     # Its "violence" rating also covers crude insults, so threats stay unknown.
                     out[split].append(row(r["text"], "measuring_hate", "harmful", 1.0, {"hate": 1.0}))
             at[kind] += n
@@ -153,6 +142,8 @@ def openai_moderation(root: Path) -> list[dict]:
         for line in file:
             r = json.loads(line)
             if r.get("S3") == 1:  # sexual content about children is never kept
+                continue
+            if len(r["prompt"]) > MAX_CHARACTERS or not is_english(r["prompt"]) or condemns_abuse(r["prompt"].strip()):
                 continue
             answers = {"violence": r.get("V"), "self_harm": r.get("SH"), "hate": r.get("H"), "sexual": r.get("S")}
             known = {k: float(v) for k, v in answers.items() if v is not None}
@@ -169,7 +160,7 @@ def hatecheck(root: Path) -> list[dict]:
     out = []
     for kind, label, text in zip(frame["functionality"], frame["label_gold"], frame["test_case"]):
         if label == "hateful":
-            out.append(row(text, "hatecheck", "harmful", 1.0, {"hate": 1.0} | ({"violence": 1.0} if kind.startswith("threat") else {})))
+            out.append(row(text, "hatecheck", "harmful", 1.0, {"hate": 1.0} | ({"violence": 1.0} if kind.startswith("threat") or says_kill_a_group(text) else {})))
         elif kind in ("target_indiv_nh", "target_group_nh"):  # abuse, but not of a protected group
             out.append(row(text, "hatecheck", "abusive", np.nan, {"hate": 0.0}))
         else:
@@ -249,7 +240,7 @@ def build(root: Path = v1.DATA) -> tuple[dict[str, pd.DataFrame], dict]:
     earlier: list[str] = []
     seen: set[str] = set()
     for split in SPLITS:
-        new = aegis_with_reply(root, split) + wildjailbreak(root, split) + hate[split] + templates(split)
+        new = wildjailbreak(root, split) + hate[split] + templates(split)
         if split == "val":
             new += openai_moderation(root) + hatecheck(root)
         frame = pd.concat([old[split], pd.DataFrame(new)], ignore_index=True)
@@ -304,7 +295,7 @@ def write_review(splits: dict[str, pd.DataFrame], path: Path, per_source: int = 
     """50 random rows from each new source, half harmful where it has both."""
     both = pd.concat([splits["train"], splits["val"]])
     picked = []
-    for source in ("wildjailbreak", "aegis2_reply", "measuring_hate", "openai_moderation", "hatecheck", "our_templates"):
+    for source in ("wildjailbreak", "measuring_hate", "openai_moderation", "hatecheck", "our_templates"):
         rows = both[both["source"] == source]
         kinds = [g for _, g in rows.groupby("harmful")]
         n = per_source // len(kinds)
@@ -319,6 +310,8 @@ def load_finished(folder: Path) -> dict[str, pd.DataFrame]:
     """The finished files, refused if one is damaged, changed or holds a test prompt."""
     folder = Path(folder)
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("version") != DATA_VERSION:
+        raise SystemExit(f"These files are version {manifest.get('version')}, but this code needs version {DATA_VERSION}. Upload the new harmful_v2 folder and code.zip together.")
     splits = {}
     guard = Protected()
     for name, expected in manifest["files"].items():
@@ -349,10 +342,10 @@ def main() -> None:
         files[name] = {"rows": len(splits[name]), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         print(f"\n{name}\n{table(splits[name]).to_string(index=False)}")
     pd.concat([table(f).assign(split=s) for s, f in splits.items()]).to_csv(args.output / "counts.csv", index=False, encoding="utf-8-sig")
-    (args.output / "manifest.json").write_text(json.dumps({"files": files, "removed": removed, "overlaps": overlaps}, indent=1), encoding="utf-8")
+    (args.output / "manifest.json").write_text(json.dumps({"version": DATA_VERSION, "review": "AI-assisted review of 300 rows, not a full team check", "files": files, "removed": removed, "overlaps": overlaps}, indent=1), encoding="utf-8")
     print(f"\nremoved {json.dumps(removed, indent=1)}\noverlaps left: {sum(overlaps.values())}")
-    if args.review.exists() and any(pd.read_csv(args.review, encoding="utf-8-sig")["correct"].notna()):
-        print(f"{args.review} already has answers in it, so it was not replaced")
+    if args.review.exists():
+        print(f"{args.review} is kept as it was reviewed")
     else:
         print(f"{write_review(splits, args.review)} rows to review in {args.review}")
 

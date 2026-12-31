@@ -213,9 +213,20 @@ def _save_model(model, tokenizer, folder: Path) -> str:
     return _sha(folder / "model.safetensors")
 
 
-def _data_id(splits) -> str:
-    text = "".join(f"{len(splits[s])}{splits[s]['text'].iloc[0]}{splits[s]['text'].iloc[-1]}" for s in ("train", "val"))
-    return hashlib.sha256(text.encode()).hexdigest()[:12]
+def data_id(splits) -> str:
+    """Changes when any row or label in train, val or test changes."""
+    digest = hashlib.sha256()
+    for name in ("train", "val", "test"):
+        if name in splits:
+            digest.update(splits[name].to_csv(index=False).encode())
+    return digest.hexdigest()[:12]
+
+
+def results_folder(splits, output: Path) -> Path:
+    """Every dataset gets its own folder, so results from other data are never reused."""
+    folder = Path(output) / f"data_{data_id(splits)}"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def train_one(name: str, rate: float, splits: dict, output: Path, max_epochs: int = MAX_EPOCHS, patience: int = PATIENCE, stop_after: int | None = None) -> dict:
@@ -228,7 +239,7 @@ def train_one(name: str, rate: float, splits: dict, output: Path, max_epochs: in
     run = f"{name}_{rate:g}"
     folder = output / "runs" / run
     folder.mkdir(parents=True, exist_ok=True)
-    key = f"{run}|{_data_id(splits)}|{max_epochs}|{patience}"
+    key = f"{run}|{data_id(splits)}|{max_epochs}|{patience}"
     done = folder / "results.json"
     if done.exists() and (saved := json.loads(done.read_text(encoding="utf-8"))).get("key") == key:
         print(f"{run}: already finished, best epoch {saved['best_epoch']}")
@@ -324,7 +335,7 @@ def baseline(splits: dict, output: Path) -> dict:
     from training.train_harmful_baseline import fit, predict as tfidf
 
     folder = Path(output) / "runs" / "tfidf"
-    done, key = folder / "results.json", f"tfidf|{_data_id(splits)}"
+    done, key = folder / "results.json", f"tfidf|{data_id(splits)}"
     if done.exists() and (saved := json.loads(done.read_text(encoding="utf-8"))).get("key") == key:
         return saved
     folder.mkdir(parents=True, exist_ok=True)

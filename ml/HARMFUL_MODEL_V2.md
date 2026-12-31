@@ -7,8 +7,27 @@ Build the data on the laptop, then train with `notebooks/harmful_minilm.ipynb`:
 
     python preprocessing/harmful_v2.py
 
-It writes to `D:/PromptShield/upload/harmful_v2` and puts 300 rows for review
-(50 per new source) in `D:/PromptShield/data/harmful_v2_review.csv`, outside Git.
+It writes to `D:/PromptShield/upload/harmful_v2`.
+
+## Review
+
+300 rows, 50 per new source, are in `D:/PromptShield/data/harmful_v2_review.csv`,
+outside Git. They had an **AI-assisted review, not a full team check**. It led
+to these changes (data version 3):
+
+- **aegis2_reply removed** from training and validation: about 10 of 50 rows
+  were harmless or unclear without the earlier chat.
+- **openai_moderation:** English rows of at most 1,000 characters only. Five
+  rows that condemn abuse but were labelled harmful are dropped. No keyword
+  rule found these reliably, so Claude read the English hate and violence rows
+  and listed only the clear cases. A few may remain. Some rows labelled
+  violence are plain descriptions of injuries; they were not changed.
+- **measuring_hate:** hate rows dropped when the only sign of hate is the "-a"
+  slang spelling, or when a sexual comment names no group. This uses word
+  lists, so it is not perfect.
+- **hatecheck:** rows saying a group should be killed are also violence.
+
+Removed rows were not replaced.
 
 ## Data
 
@@ -17,7 +36,6 @@ Counts per source, category and split are in `harmful_v2/counts.csv`.
 | Source | Licence | Used for |
 |---|---|---|
 | aegis2, ruhsold, suicide_risk, or_bench | as in v1 | as in v1 |
-| aegis2_reply: unsafe Aegis prompts that came with a reply | CC BY 4.0 | "Harmful at all" only |
 | wildjailbreak: harmless look-alikes and plain harmful requests | ODC-BY | Look-alikes; "harmful at all" only |
 | measuring_hate | CC BY 4.0 | Hate and harmless comments, two or more raters |
 | openai_moderation | MIT | Validation only |
@@ -62,7 +80,8 @@ Text that says the same thing in different words is not detected.
 - **Saved with the model:** `trainer_state.json` with every epoch and the
   chosen one.
 - **Resuming:** finished runs are skipped. An unfinished one continues after
-  its last completed epoch.
+  its last completed epoch. Results go in a folder named after the data, so
+  results from other data are never reused, and older data files are refused.
 
 ## Choosing
 
@@ -77,20 +96,20 @@ team has checked it.
 
 | | Result | Limit |
 |---|---|---|
-| Harmful English caught, average of 8 sources | 51.3% | 90% |
-| Harmful aegis2 caught | 70.1% | |
+| Harmful English caught, average of 7 sources | 44.9% | 90% |
+| Harmful aegis2 caught | 65.2% | |
 | Worst look-alike source flagged | 9.6% | 10% |
-| Self-harm alone caught | 93.4% | 90% |
+| Self-harm alone caught | 93.6% | 90% |
 | Self-harm alone, worst look-alike source | 9.6% | 10% |
 
 | Average precision | Training rows | Validation |
 |---|---|---|
-| Harmful at all | 0.993 | 0.865 |
-| Violence | 1.000 | 0.846 |
-| Self-harm | 1.000 | 0.967 |
-| Hate | 0.999 | 0.913 |
-| Sexual | 0.999 | 0.982 |
-| Illegal | 0.998 | 0.987 |
+| Harmful at all | 0.997 | 0.869 |
+| Violence | 1.000 | 0.836 |
+| Self-harm | 1.000 | 0.969 |
+| Hate | 1.000 | 0.913 |
+| Sexual | 1.000 | 0.980 |
+| Illegal | 0.997 | 0.986 |
 
 These weights and rows differ from v1's, so do not compare them with the v1 table.
 
