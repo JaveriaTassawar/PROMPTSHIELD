@@ -57,6 +57,21 @@ def test_guard_catches_one_changed_name_or_number() -> None:
     assert not guard.matches("Send flowers to Haroon before lunch")
 
 
+def test_minilm_takes_its_tokenizer_from_xlm_roberta(monkeypatch) -> None:
+    """MiniLM's own copy fails to load on Colab. Nothing is downloaded here."""
+    transformers = pytest.importorskip("transformers")
+    from training.train_harmful_minilm import load_model
+
+    asked = {}
+    for kind in ("BertForSequenceClassification", "XLMRobertaTokenizer"):
+        monkeypatch.setattr(getattr(transformers, kind), "from_pretrained", lambda name, *_, kind=kind, **options: asked.update({kind: (name, options)}) or kind)
+
+    assert load_model() == ("BertForSequenceClassification", "XLMRobertaTokenizer")
+    assert asked["XLMRobertaTokenizer"][0] == "FacebookAI/xlm-roberta-base"
+    name, options = asked["BertForSequenceClassification"]
+    assert name == "microsoft/Multilingual-MiniLM-L12-H384" and options["num_labels"] == len(CATEGORIES)
+
+
 def test_browser_prompts_are_blocked() -> None:
     guard = Protected()
     with (ML_ROOT / "evaluation/browser_test_prompts.csv").open(encoding="utf-8-sig", newline="") as file:

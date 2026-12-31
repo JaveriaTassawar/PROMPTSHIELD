@@ -18,6 +18,10 @@ sys.path.insert(0, str(ML_ROOT))
 from evaluation.harmful_metrics import CATEGORIES, choose_thresholds, print_score, score  # noqa: E402
 
 MODEL = "microsoft/Multilingual-MiniLM-L12-H384"
+# MiniLM uses XLM-R's tokenizer. Loading it from MiniLM's own repository failed
+# on Colab with a tiktoken parsing error; this one works, and both have the
+# same sentencepiece.bpe.model (compared by SHA-256).
+TOKENIZER = "FacebookAI/xlm-roberta-base"
 MAX_LENGTH = 128  # longer prompts broke the 200 ms limit on the laptop
 
 
@@ -29,7 +33,7 @@ def load_model(name: str = MODEL):
     model = BertForSequenceClassification.from_pretrained(
         name, num_labels=len(CATEGORIES), id2label=dict(enumerate(CATEGORIES)), label2id={c: i for i, c in enumerate(CATEGORIES)}
     )
-    return model, XLMRobertaTokenizer.from_pretrained(name)
+    return model, XLMRobertaTokenizer.from_pretrained(TOKENIZER)
 
 
 class Rows:
