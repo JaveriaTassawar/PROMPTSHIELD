@@ -16,8 +16,11 @@ Reads two kinds of folder, both written by ml/training/train_harmful.py:
     a transformer   config.json, model.safetensors, tokenizer files
     TF-IDF          model.joblib
 
-Each needs its own results.json. The cut-offs come from there, so a model can
-only be used with the cut-offs that were measured for it.
+Each also needs its own results.json, and the strict_cutoffs.json written by
+ml/notebooks/strict_cutoffs_cell.py. The cut-off comes from there, for exactly
+this training run and this use. A model that did not pass for that use is not
+loaded. The older cut-offs in results.json are not used: they allowed too many
+false alarms on ordinary personal posts.
 
 model.joblib is a pickle: loading one runs code. Use only a file whose SHA-256
 matches HANDOFF.md.
@@ -82,13 +85,18 @@ def is_english(text: str) -> bool:
 # ----------------------------------------------------------------- loading
 
 
-def _cutoffs(folder: Path) -> dict[str, float]:
-    results = json.loads((folder / "results.json").read_text(encoding="utf-8"))
-    found = results["validation"]["cutoffs"]
-    cutoffs = {name: float(found[name]) for name in ("harmful", "self_harm")}
-    if not all(math.isfinite(c) and 0 < c <= 1 for c in cutoffs.values()):
-        raise ValueError("a cut-off is outside 0 to 1")
-    return cutoffs
+def _cutoff(folder: Path, use: str) -> float:
+    key = json.loads((folder / "results.json").read_text(encoding="utf-8"))["key"]
+    runs = json.loads((folder / "strict_cutoffs.json").read_text(encoding="utf-8"))["runs"]
+    found = next((run[use] for run in runs.values() if run["key"] == key), None)
+    if found is None:
+        raise ValueError("strict_cutoffs.json does not cover this model")
+    if found["passed"] is not True:
+        raise ValueError(f"this model did not pass for {use}")
+    cutoff = float(found["cutoff"])
+    if not (math.isfinite(cutoff) and 0 < cutoff <= 1):
+        raise ValueError("the cut-off is outside 0 to 1")
+    return cutoff
 
 
 def _transformer(folder: Path) -> Scores:
@@ -145,7 +153,7 @@ class HarmfulModel:
         try:
             if self.use not in (ALL, SELF_HARM_ONLY):
                 raise ValueError("HARMFUL_MODEL_USE must be self_harm or all")
-            self._cutoffs = _cutoffs(self.folder)
+            self._cutoff = _cutoff(self.folder, self.use)
             is_transformer = (self.folder / "config.json").is_file()
             self._scores = (_transformer if is_transformer else _tfidf)(self.folder)
             self._scores("ready?")  # the first call is slow, so make it now
@@ -174,8 +182,8 @@ class HarmfulModel:
         if not all(math.isfinite(s) for s in scores.values()):
             raise ValueError("a score is not a number")
         if self.use == SELF_HARM_ONLY:
-            return "self_harm" if scores["self_harm"] >= self._cutoffs["self_harm"] else None
-        if scores["harmful"] < self._cutoffs["harmful"]:
+            return "self_harm" if scores["self_harm"] >= self._cutoff else None
+        if scores["harmful"] < self._cutoff:
             return None
         # Support matters most, so self-harm wins when the model is sure of it
         # (0.5, the level the evaluation uses to name a second category).

@@ -35,9 +35,14 @@ def _fresh(monkeypatch):
     get_settings.cache_clear()
 
 
-def results(folder: Path, cutoffs: dict | None = None) -> Path:
+def results(folder: Path, cutoffs: dict | None = None, **changed) -> Path:
+    """The two files beside a model, as Colab writes them."""
+    cutoffs = cutoffs or CUTOFFS
+    uses = {use: {"cutoff": cutoffs[output], "passed": True} | changed for use, output in (("all", "harmful"), ("self_harm", "self_harm"))}
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "results.json").write_text(json.dumps({"validation": {"cutoffs": cutoffs or CUTOFFS}}), encoding="utf-8")
+    # The older cut-offs are 0.001 here: using them by mistake would flag everything.
+    (folder / "results.json").write_text(json.dumps({"key": "this run|data", "validation": {"cutoffs": {"harmful": 0.001, "self_harm": 0.001}}}), encoding="utf-8")
+    (folder / "strict_cutoffs.json").write_text(json.dumps({"runs": {"other": {"key": "other|data"}, "this": {"key": "this run|data"} | uses}}), encoding="utf-8")
     return folder
 
 
@@ -211,12 +216,33 @@ def test_a_missing_model_is_reported_once_and_the_rules_carry_on(monkeypatch, tm
     assert caplog.text.count("not loaded") == 1
 
 
-@pytest.mark.parametrize("cutoffs", [{"harmful": 0.5}, {"harmful": float("nan"), "self_harm": 0.5}, {"harmful": 0, "self_harm": 0.5}, {"harmful": 1.2, "self_harm": 0.5}])
-def test_unusable_cutoffs_stop_the_model(monkeypatch, tmp_path, cutoffs) -> None:
+@pytest.mark.parametrize("cutoff", [None, float("nan"), 0, 1.2])
+def test_an_unusable_cutoff_stops_the_model(monkeypatch, tmp_path, cutoff) -> None:
     monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW | {"harmful": 1.0})
-    switch_on(monkeypatch, results(tmp_path, cutoffs))
+    switch_on(monkeypatch, results(tmp_path, cutoff=cutoff))
     assert hm.start().ready is False
     assert hc.check_harmful_content(PLAIN).status == "not_flagged"
+
+
+@pytest.mark.parametrize("use", ["all", "self_harm"])
+def test_a_model_that_did_not_pass_is_not_loaded(monkeypatch, tmp_path, caplog, use: str) -> None:
+    monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW)
+    switch_on(monkeypatch, results(tmp_path, passed=False), use)
+    assert hm.start().ready is False
+    assert "did not pass" in caplog.text
+
+
+def test_the_strict_cutoffs_must_be_there_and_be_for_this_model(monkeypatch, tmp_path, caplog) -> None:
+    monkeypatch.setattr(hm, "_tfidf", lambda folder: lambda text: LOW)
+    folder = results(tmp_path)
+    (folder / "results.json").write_text(json.dumps({"key": "another run|data"}), encoding="utf-8")
+    switch_on(monkeypatch, folder)
+    assert hm.start().ready is False
+    assert "does not cover this model" in caplog.text
+
+    (folder / "strict_cutoffs.json").unlink()
+    monkeypatch.setattr(hm, "_model", None)
+    assert hm.start().ready is False  # never falls back to the older cut-offs
 
 
 def test_an_unknown_use_stops_the_model(monkeypatch, tmp_path) -> None:

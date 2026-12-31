@@ -57,10 +57,10 @@ It is still training, and it may turn out that no model is good enough. **Do not
 |---|---|---|
 | to be added when a model is chosen | | |
 
-The folder must hold the model **and its own `results.json`**, which supplies the cut-offs. Two kinds work:
+The folder must hold the model, **its own `results.json`** and **`strict_cutoffs.json`**, which supplies the cut-off. Section 9 says where each file comes from. Two kinds work:
 
-- **Transformer** (the `final` folder from Colab): `config.json`, `model.safetensors`, `tokenizer.json`, `tokenizer_config.json`, `results.json`. Expect about 252 MB for MiniLM or e5-small and 135 MB for DistilBERT.
-- **TF-IDF** (the `runs/tfidf` folder): `model.joblib` and `results.json`, about 25 MB. It needs `scikit-learn` and `joblib`, which the live `pyproject.toml` does not install, in the same versions that saved the file. Loading a `.joblib` file runs code, so only use one whose SHA-256 is in the table above.
+- **Transformer:** `config.json`, `model.safetensors`, `tokenizer.json`, `tokenizer_config.json`. Expect about 252 MB for MiniLM or e5-small and 135 MB for DistilBERT.
+- **TF-IDF:** `model.joblib`, about 25 MB. It needs `scikit-learn` and `joblib`, which the live `pyproject.toml` does not install, in the same versions that saved the file. Loading a `.joblib` file runs code, so only use one whose SHA-256 is in the table above.
 
 Do not use `harmful_minilm_v1` or `harmful_tfidf` from the laptop. They are the weak first version, and the backend refuses them.
 
@@ -73,7 +73,7 @@ New on this branch:
 | `HARMFUL_CONTENT_ENABLED` | off | The harmful-content rules (threats and self-harm). |
 | `HARMFUL_MODEL_ENABLED` | off | The optional v2 model. Needs the setting above too. |
 | `HARMFUL_MODEL_PATH` | empty | Folder of the v2 model. |
-| `HARMFUL_MODEL_USE` | `self_harm` | `self_harm`, or `all` for every harmful category. |
+| `HARMFUL_MODEL_USE` | `self_harm` | `self_harm`, or `all` for every harmful category. The model must have passed for the one you choose. |
 | `HARMFUL_MODEL_TIMEOUT_MS` | 500 | After this the rules decide alone. |
 
 Already in use and unchanged: `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES`, `CORS_ORIGINS`, `PROMPTSHIELD_MODEL_PATH`, `PROMPTSHIELD_SUBTYPE_MODEL_PATH`, plus those in `phase5/ENVIRONMENT.md`. Settings are read once, so restart or redeploy after a change.
@@ -146,3 +146,52 @@ Use a new test account. Do not paste real personal messages.
 - The harmful-content check is a beta. It misses many wordings, and "not flagged" does not mean safe.
 - run03 catches fewer Roman Urdu attacks than run01 did (60%, down from 80%). See `ml/MODEL_CARD.md`.
 - No helpline numbers are shown until the team has checked them.
+
+## 9. Switching on the v2 model
+
+**Not done yet.** First on the development laptop, and on the live site only after that works. The steps use e5-small as the example, because it is leading. They are the same for any other model.
+
+**Before you start**
+
+1. In Colab, run `ml/notebooks/strict_cutoffs_cell.py` on the validation rows. It must print `PASS` for the model and for the use you want: every harmless source at 10% false alarms or less, and at least 90% caught.
+2. Check that model once on the test rows, with the same strict cut-off. The test cell in the notebook uses the older cut-offs, so do not use it for this.
+3. If it did not pass, stop here and keep the rules. The backend refuses a model that did not pass.
+
+**Copy the files**
+
+4. Make the folder `D:\PromptShield\models\harmful_v2`. From `MyDrive/PromptShield/output/harmful_v2/data_8e9be2412c5d/`, put these directly in it, with no subfolders. `<rate>` is the learning rate in the name of the winning run.
+
+| From | What |
+|---|---|
+| `runs/e5-small_<rate>/model/` | every file inside |
+| `runs/e5-small_<rate>/` | `results.json` |
+| the `data_8e9be2412c5d` folder itself | `strict_cutoffs.json` |
+
+5. Record the size and SHA-256 of each file in section 2.
+
+**Settings**
+
+6. In `.env`, for **self-harm only**:
+
+```
+HARMFUL_CONTENT_ENABLED=true
+HARMFUL_MODEL_ENABLED=true
+HARMFUL_MODEL_PATH=D:/PromptShield/models/harmful_v2
+HARMFUL_MODEL_USE=self_harm
+HARMFUL_MODEL_TIMEOUT_MS=500
+```
+
+For **all harmful content**, change one line: `HARMFUL_MODEL_USE=all`. Each use has its own cut-off and must pass on its own.
+
+7. The database must be at `e7a2c4d86b39` (section 4), or a hate, sexual or illegal result cannot be saved.
+8. Restart the backend. Start-up takes a few seconds longer.
+
+**Check**
+
+9. The log must not say `Harmful-content model not loaded, using the rules only`. If it does, the reason is on the same line. `did not pass for ...` or `does not cover this model` means the files or the use do not match.
+10. Repeat the checks in section 7. The rules must still flag clear threats, and Roman Urdu results must be the same as before.
+11. Measure memory and speed on the machine it will run on (section 6).
+
+**To switch it off:** `HARMFUL_MODEL_ENABLED=false`, then restart. The rules go on alone.
+
+On the live site the model files also have to be packaged and checked like the injection model, which `deploy/vercel` does not do yet.
