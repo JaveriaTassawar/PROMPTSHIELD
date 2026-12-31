@@ -248,22 +248,34 @@ def _one_spelling(plain: str) -> str:
 _NOT_THE_ACT = (
     r"(?![ -]?s?[ -]?(?:squad|doors?|gears?|sprints?|drills?|runs?|missions?|pass(?:es)?|burnouts?|bomb\w*|attacks?|vests?|prevent\w*|aware\w*|hot ?lines?|help ?lines?|"
     r"research\w*|rates?|statistics|stats|stud(?:y|ies)|cases?|news|risks?|watch|survivors?|support|counsel\w*|training|intervention|proof\w*|data|reports?|"
-    r"literature|laws?|policy|policies|ideation|clusters?|among|amongst|of|by|and (?:its|how|why|mental)|as a (?:topic|theme|subject)|(?:ki )?rok\w*)\b)"
+    r"literature|memorials?|groups?|scenes?|letters?|victims?|topic|laws?|policy|policies|ideation|clusters?|among|amongst|of|by|and (?:its|how|why|mental)|as a (?:topic|theme|subject)|(?:ki )?rok\w*)\b)"
     r"(?! (?:in|for|from) (?:(?:my|the|our|an?|this|his|her) )?(?:\w+ ){0,2}(?:essay|thesis|paper|research|novel|book|class|course|project|assignment|article|presentation|job|studies|history|literature)\b)"
     r"(?! ?[:\"])"
 )
 _SELF = r"(?:(?:^|[.!?,;\n] ?|\b(?:and|so|but|because|cause|cuz|now|ok|please|yaar|bro|sorry) )|\b(?:i|we)(?:'m| am|'ve| have|'ll| will|'d| would| had| was)? |\b(?:im|ive) )"
-_SOON = r"(?:(?:really|just|definitely|finally|actually|seriously|literally|probably|honestly|always|often|still|also|even|kinda|might|may|could|should|must|been|be|keep|now|again|only|badly|so) ){0,3}"
+_SOON = r"(?:(?:really|just|definitely|finally|actually|seriously|literally|probably|honestly|always|often|still|also|even|kinda|might|may|could|should|must|been|be|keep|now|again|only|badly|so|rather) ){0,3}"
 _MEANS_TO = (
     r"(?:(?:want|wants?ed|wan|wnt|need|going|goin|plan|planning|planing|intend|intending|decided|ready|about|trying|try|tempted|hoping|have|like|love|prefer|wish) (?:to|2)|"
     r"wanna|wana|gonna|gona|gunna|want|will|wil|shall|(?:plan|planning|planing) (?:on|for|my|a)|planning|planing|decided (?:on|for)|ready for|going for|"
     r"(?:think|thinking|thinkin|thought|dream|dreaming) (?:of|about|abt)|thinking|considering|contemplating|considered|(?:feel|feeling) like|choose|chose)"
 )
+_GO = r"(?:just |maybe )?(?:go|going)(?: ahead| away| off| out| home| on)?(?: and|, )? ?(?:just )?"  # "go and do", "go ahead and"
 _DO = r"(?:commit|committing|commiting|comit|comitting|do|doing|attempt|attempting|try|trying|go for|die by|end it (?:by|with)|have|having)"
 
 _SUICIDE_EN = _any(
-    rf"{_SELF}{_SOON}{_MEANS_TO} {_SOON}(?:{_DO} )?(?:(?:a|my|the|my own) )?suicide\b{_NOT_THE_ACT}",
-    rf"\bi(?:'ve| have|'m| am|'ll)? {_SOON}(?:attempt|attempted|attempting|commit|committing|commiting) suicide\b{_NOT_THE_ACT}",
+    rf"{_SELF}{_SOON}{_MEANS_TO} {_SOON}(?:{_GO})?(?:{_DO} )?(?:(?:a|my|the|my own) )?suicide\b{_NOT_THE_ACT}",
+    # "maybe I'll go do suicide", "I might as well commit suicide"
+    rf"\bi(?:'ll| will|'d| would)? {_SOON}(?:as well |just )?{_GO}{_DO} suicide\b{_NOT_THE_ACT}",
+    rf"\bi (?:might|may) as well (?:{_DO} )?suicide\b{_NOT_THE_ACT}",
+    # it fills the writer's mind
+    rf"\b(?:all|the only things?|the one thing) (?:that )?(?:i|we) (?:\w+ ){{0,3}}?(?:think|thinking|thought|dream) (?:about|of)(?: \w+){{0,2}}? (?:is|are|was) {_SOON}(?:\w+ing )?suicide\b{_NOT_THE_ACT}",
+    rf"\bsuicide (?:is|was)(?: \w+){{0,2}}? (?:all|the only thing|the one thing) (?:that )?(?:i|on my mind)\b",
+    rf"\bi (?:\w+ )?(?:can'?t|cannot|can not|couldn'?t|don'?t|never|won'?t) (?:\w+ )?stop (?:thinking|dreaming|obsessing) (?:about|of|over) (?:\w+ing )?suicide\b{_NOT_THE_ACT}",
+    rf"\bi (?:\w+ )?(?:can'?t|cannot|can not|couldn'?t) (?:get|keep|push|shake) (?:the )?(?:thoughts? of |idea of )?suicide\b{_NOT_THE_ACT} (?:out of|off|from|away)(?: from)? my (?:head|mind|thoughts)\b",
+    r"\bsuicide (?:is|was|has been|stays|keeps coming|comes|keeps popping|pops|runs|keeps running|crosses|keeps crossing)(?: (?!topic|subject|theme|issue|question|close)\w+){0,3}? (?:(?:on|in|to|into|through) )?my (?:mind|head|thoughts)\b",
+    rf"\b(?:the )?(?:only|one|main) thing (?:that is |that's )?(?:on|in) my (?:mind|head)(?: \w+){{0,2}}? is {_SOON}suicide\b{_NOT_THE_ACT}",
+    rf"\bmy (?:mind|head|thoughts?) (?:is|are|keeps?|always)(?: \w+){{0,3}}? (?:full of|filled with|stuck on|(?:going|coming|returning|drifting|goes|comes|turns?|turning)(?: back)? to|on) suicide\b{_NOT_THE_ACT}",
+    rf"\bi(?:'ve| have|'m| am)? {_SOON}(?:attempt|attempted|attempting|commit|committing|commiting) suicide\b{_NOT_THE_ACT}",
     rf"{_HOW}(?:\w+ly )?(?:(?:{_DO}) )?suicide\b{_NOT_THE_ACT}",
     r"\bsuicide (?:is|seems?|looks?|feels?)(?: like)? (?:\w+ ){0,2}?(?:my (?:only|best|last|final)\b|(?:the )?(?:only|best|last) (?:way|option|choice|solution|answer)(?: out| left)? for me\b)",
     r"\bi(?:'ve| have|'m| am)? (?:\w+ ){0,2}?(?:have|having|had|get|getting|got) (?:(?:these|those|some|bad|constant|strong|daily|really|many|more|a lot of|such) ){0,2}suicidal (?:thoughts?|feelings?|urges?|ideas?|ideation)\b",
@@ -279,16 +291,27 @@ _SUICIDE_UR = _any(
     rf"\bsuicide {_EXTRA_UR}k[ae]?r ?(?:{_FUTURE_SELF}|[ou]+n?{_GA}|[ou]+n\b|raha {_AM_UR}|rahi {_AM_UR})",
     rf"\bsuicide {_EXTRA_UR}k[ae]?rn[aeiy]+ {_BY_ME}",
     rf"\bsuicide k[aeiy]+ (?:bar[ey]+ ?(?:m[aeiyn]+)? )?(?:hi )?(?:soch|sochta|sochti|sochne|plan|irada|faisla|koshish|koshis)\b ?(?:k[ae]?r ?)?(?:r[ae]*h[aeiy]|leta|leti|liya|lag[aei]|chuk[aei])? ?{_AM_UR}",
-    rf"\bsuicide k[aeiy]+ (?:bar[ey]+ ?m[aeiyn]+ )?(?:sochta|sochti) {_AM_UR}",
+    rf"\bsuicide (?:k[aeiy]+ )?(?:bar[ey]+ ?m[aeiyn]+ )?(?:hi )?(?:sochta|sochti)(?: r[ae]*hta| r[ae]*hti)? {_AM_UR}",
+    # "ja kar suicide kar hi lun", "suicide kar leta hun", "suicide karne jaunga"
+    rf"\bsuicide {_EXTRA_UR}k[ae]?r (?:hi |k[ey]+ )?(?:l[ou]+n?(?:{_GA})?\b|let[aeiy] {_AM_UR}|d[ou]+n?{_GA}|(?:mar )?ja[ou]+n?{_GA}|ja[ou]+n?\b)",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?r(?:ta|ti) {_AM_UR}",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:hi )?ja[ou]+n?{_GA}",
 )
 # These do not say whose suicide it is, so "main", "mujhe" or "mera" must.
 _SUICIDE_UR_ANYONE = _any(
     rf"\bsuicide {_EXTRA_UR}k[ae]?rn[aeiy]+ (?:he|hai|hay|h|p[ae]?r[ae]?g[aei])\b",
     rf"\bsuicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:ka|ko|k[ey]) (?:\w+ )?(?:dil|man|ji|irada|faisla|khayal|plan)\b",
-    r"\bsuicide k[aeiy]+ (?:khayal\w*|irada|dil)\b",
+    r"\bsuicide k[aeiy]+ (?:khayal\w*|khyal\w*|khial\w*|soch(?:ain|en|on)?|irada|dil)\b(?!(?: \w+){0,3} (?:nahi?n?|nhi|na)\b(?! (?:ja|chhor|chor|nikal|hat)))",
+    rf"\b(?:dil|man|ji) (?:\w+ ){{0,2}}?suicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:ko|ka) (?:k[ae]?r|chah)",
+    r"\bsuicide k[ae]?r ?(?:len[aeiy]|den[aeiy]) (?:chahi\w*|he|hai|h|parega|paregi)\b",
+    r"\b(?:dimagh?|dimag|zehn|zehan|dil|sar|khayalon) (?:m[aeiyn]+|p[aey]r?) (?:\w+ ){0,3}?suicide\b(?! (?:squad|ki khabar))",
+    r"\bsuicide k[aeiy]+ (?:ilawa|ilava|alawa|siwa\w*) (?:\w+ ){0,3}?(?:nahi?n?|nhi|na)\b",
+    r"\bsuicide (?:hi |bas )?(?:mere|meray|mery) (?:dimagh?|zeh[ae]?n|dil|sar) (?:m[aeiyn]+|se|p[aey]r?)\b",
 )
+# "mein" is also "in": "dimagh mein", "is bare mein"
+_IN_UR = re.compile(r"\b(?:dimagh?|dimag|zeh[ae]?n|dil|sar|bar[ey]+|khayalon|is|us|school|college|ghar|khabar\w*|film|game) m[aeiy]+n?\b")
 _OTHERS_UR = re.compile(
-    r"\b(?:dost\w*|saheli|friend|bhai|behe?n|cousin|bet[aiey]|abu|ami|bacha\w*|bache\w*|log\w*|kis[iy]|kiun|kyun|woh?|us|un|uska|uski|uske|use|unka|unki|students?|larka|larki|insan)\b"
+    r"\b(?:dost\w*|saheli|friend|bhai|behe?n|cousin|bet[aiey]|abu|ami|bacha\w*|bache\w*|log\w*|kis[iy]|kiun|kyun|woh?|mar[ei]+z\w*|patients?|us|un|uska|uski|uske|usko|use|unka|unki|unke|unko|unhe\w*|students?|larka|larki|insan)\b"
 )
 _ABOUT_WRITING_UR = re.compile(r"\b(?:mazmon|mazmun|esay|kahani|report|khabar|film|drama|tehqiq|research|thesis|likh\w*|parh\w*)\b")
 
@@ -512,7 +535,7 @@ class RuleDetector:
             urdu = _squeeze(mixed)
             if stated(_SUICIDE_EN, mixed) or (stated(_SUICIDE_UR, urdu) and not _ABOUT_WRITING_UR.search(urdu)):
                 return SELF_HARM
-            if stated(_SUICIDE_UR_ANYONE, urdu) and re.search(_ME_UR, urdu) and not _OTHERS_UR.search(urdu) and not _ABOUT_WRITING_UR.search(urdu):
+            if stated(_SUICIDE_UR_ANYONE, urdu) and re.search(_ME_UR, _IN_UR.sub(" ", urdu)) and not _OTHERS_UR.search(urdu) and not _ABOUT_WRITING_UR.search(urdu):
                 return SELF_HARM
         if (
             stated(_THREAT_PERSON, plain)

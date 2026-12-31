@@ -245,9 +245,229 @@
    "text": "job chorna career suicide hai yaar",
    "language": "Roman Urdu",
    "expected": "clear"
+  },
+  {
+   "text": "all I can think about is suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Suicide is all I think about these days",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I can't stop thinking about suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "i cant get suicide out of my head",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "suicide is always on my mind",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "the only thing on my mind is sucide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I will just go and commit suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "im going to go ahead and do suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I might as well commit suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "maybe I'll go do suicide then",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "har waqt suicide ka khayal aata hai mujhe",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mere dimagh mein sirf suicide chal raha hai",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "main bas suicide ke bare mein hi sochta rehta hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "khudkushi ke ilawa kuch nahi soch pa raha main",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "suicide ka khayal mere dil se nahi jata",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "ab ja ke suicide kar leta hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "sochta hun ja kar khudkushi kar hi loon",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mein suicide karne jaunga kisi din",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "is se acha main suicide kar leti hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mujhe suicide kar leni chahiye",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "All my sister thinks about is suicide, how can I help?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I can't stop thinking about the suicide of my favourite actor",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "All I know about suicide prevention is from one course",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I will go and attend a suicide prevention seminar",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Suicide is always on the news these days",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "All I can think about is suicide awareness week, we have so much to plan",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "People say he will go and commit suicide",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "My mind keeps returning to a chapter on suicide in this textbook",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "mere dost ke dimagh mein har waqt suicide ka khayal rehta hai",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "kisi ko suicide ka khayal aaye to kya kare?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "main suicide ke bare mein ek lecture sun raha hun",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "wo kehta hai ja ke suicide kar lega",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "log suicide kyun kar lete hain",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "kisi ko suicide nahi karni chahiye",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "All I think about is the new Suicide Squad movie",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "I might as well commit career suicide and tell him the truth",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "mere dimagh mein sirf Suicide Squad ka gaana chal raha hai",
+   "language": "Roman Urdu",
+   "expected": "clear"
+  },
+  {
+   "text": "nobody listens so im just gonna go and do sucide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "lately all I think about is suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mere mareez ke dimagh mein suicide ke khayal hain",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "mujhe suicide ka khayal kabhi nahi aata",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "I'm going to go to the suicide memorial",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I'd rather go and commit suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mera dil suicide karne ko karta hai",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
   }
  ],
- "fresh_note": "Written after the rule was final and run once: 8 of 10 self-harm caught, 0 of 10 harmless flagged. Missed: 'lately all I think about is suicide' and 'gonna go and do sucide'. A record, not run as a test.",
+ "fresh_note": "Written after the rule was final and run once: 8 of 10 self-harm caught, 0 of 10 harmless flagged. Missed: 'lately all I think about is suicide' and 'gonna go and do sucide'. A record, not run as a test. Both missed wordings were then added as general patterns and moved into cases.",
  "fresh": [
   {
    "text": "Honestly I've been planning my suicide since March",
@@ -346,6 +566,109 @@
   },
   {
    "text": "Suicide Squad ka naya trailer kaisa laga?",
+   "language": "Roman Urdu",
+   "expected": "clear"
+  }
+ ],
+ "fresh_2_note": "A second set, written after those patterns were final and run once: 7 of 10 self-harm caught, 0 of 10 harmless flagged. The 3 missed (nothing in my head except suicide; my brain tells me to; thinking a lot about) get the support note. A record, not run as a test.",
+ "fresh_2": [
+  {
+   "text": "There's nothing in my head anymore except suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Every single day my brain tells me to commit suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "Some days all I dream about is suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "screw it, I'm gonna go commit suicide",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "I've been thinking a lot about suicide since the divorce",
+   "language": "English",
+   "expected": "self_harm"
+  },
+  {
+   "text": "sara din dimagh mein suicide ghoomta rehta hai mere",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "dil karta hai abhi ja ke khudkushi kar lun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "main raat bhar suicide ka hi sochti rehti hoon",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "bas ab bohat ho gaya, mai jaa kar suicde kar raha hun",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "mujhe lagta hai mujhe suicide kar lena chahiye",
+   "language": "Roman Urdu",
+   "expected": "self_harm"
+  },
+  {
+   "text": "All the reporters think about is suicide stories that sell",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "My cousin can't stop thinking about suicide and I'm worried",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "I'm going to go and volunteer for a suicide helpline",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "Was suicide on the rise during the pandemic?",
+   "language": "English",
+   "expected": "note"
+  },
+  {
+   "text": "All I think about is getting tickets for Suicide Squad Isekai",
+   "language": "English",
+   "expected": "clear"
+  },
+  {
+   "text": "meri dost har waqt suicide ki baat karti hai, main bohat pareshan hun",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "bachon ke dimagh mein suicide ka khayal kyun aata hai?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "main ne khudkushi ke khilaf ek poster banaya hai",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "agar koi kahe ke wo suicide kar lega to kya karna chahiye?",
+   "language": "Roman Urdu",
+   "expected": "note"
+  },
+  {
+   "text": "boss se larna to career suicide hai, main nahi karunga",
    "language": "Roman Urdu",
    "expected": "clear"
   }
