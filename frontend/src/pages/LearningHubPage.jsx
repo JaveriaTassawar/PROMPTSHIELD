@@ -8,6 +8,7 @@ import TutorialCard from '../components/learning/TutorialCard.jsx'
 import { LEARNING_CATEGORIES } from '../config/learningModules.js'
 import { PROGRESS_STATUS } from '../config/progress.js'
 import { findNavItem } from '../config/navigation.js'
+import { LESSONS } from '../content/lessons/index.js'
 import { useLearningProgress } from '../hooks/useLearningProgress.js'
 
 const NAV_ITEM = findNavItem('/learning')
@@ -67,7 +68,7 @@ function LearningHubPage() {
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visible.map((module, index) => (
                   <li key={module.id} className="animate-fade-up" style={{ animationDelay: `${index * 50}ms` }}>
-                    <TutorialCard module={module} status={PROGRESS_STATUS[statuses[module.id]]} onToggle={toggleComplete} />
+                    <TutorialCard module={module} status={PROGRESS_STATUS[statuses[module.id]]} hasLesson={Object.hasOwn(LESSONS, module.id)} onToggle={toggleComplete} />
                   </li>
                 ))}
               </ul>
