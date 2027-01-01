@@ -97,7 +97,7 @@ npm install
 npm run dev
 ```
 
-**The model.** The weights are not in git. Download `run01_ck28371` from the Google Drive link in [`ml/MODEL_CARD.md`](ml/MODEL_CARD.md) into `ml/models/`, then follow SETUP.md section 6. Without the model, everything works except classification, which returns a clear 503 ("model not running").
+**The model.** The weights are not in git. Download `run03` from the Google Drive link in [`ml/MODEL_CARD.md`](ml/MODEL_CARD.md) into `ml/models/`, then follow SETUP.md section 6. Without the model, everything works except classification, which returns a clear 503 ("model not running").
 
 **Admin access.** Run `.venv\Scripts\python.exe -m app.seed.make_admin --create "Full Name" name.admin@example.com` from `backend/`, once per admin. Registration never offers admin.
 
@@ -108,7 +108,7 @@ npm run dev
 | Backend | `cd backend` then `.venv\Scripts\python.exe -m pytest -q` | 605 passed, 16 skipped without the model |
 | Frontend | `cd frontend` then `npm test` | 61 passed |
 | ML | `cd ml` then `.venv\Scripts\python.exe -m pytest tests/ -q` | 81 passed |
-| Response time | `cd backend` then `.venv\Scripts\python.exe scripts\tc15_load_test.py --model ..\ml\models\run01_ck28371` | PASS |
+| Response time | `cd backend` then `.venv\Scripts\python.exe scripts\tc15_load_test.py --model ..\ml\models\run03` | PASS |
 
 The SDS test cases have one test each, named by ID: `backend/tests/test_acceptance.py` (API) and `frontend/src/test/tc*.test.jsx` (UI).
 
@@ -122,7 +122,7 @@ python preprocessing/download_datasets.py    # fetch every source into ml/data/r
 python preprocessing/prepare_dataset.py      # map labels, deduplicate -> clean.parquet (547,063 rows)
 python preprocessing/split_dataset.py        # train 453,935 / val 50,438 / test 42,690 (real-world only)
 python training/train.py                     # fine-tune DistilBERT (trained on Google Colab's T4 GPU)
-python training/evaluate.py --model-path models/run01_ck28371 --data-path data/processed/test.parquet --output results/metrics_real.json
+python training/evaluate.py --model-path models/run03 --data-path data/processed/test.parquet --output results/metrics_real.json
 ```
 
 ## Known limitations

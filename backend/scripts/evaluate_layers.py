@@ -50,7 +50,7 @@ LABELS = ("Safe", "Direct Jailbreak", "Indirect Injection")
 LIVE = REPO / "live-test-prompts.json"
 REGRESSION = BACKEND / "tests" / "fixtures" / "rules_regression_cases.json"
 SAMPLE = REPO / "ml" / "data" / "sample_1000.csv"
-DEFAULT_CHECKPOINT = REPO / "ml" / "models" / "run01_ck28371"
+DEFAULT_CHECKPOINT = REPO / "ml" / "models" / "run03"
 
 
 def compute_metrics(expected: list[str], predicted: list[str]) -> dict:

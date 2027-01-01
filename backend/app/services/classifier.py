@@ -53,7 +53,7 @@ from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
 from app.models.subtype import UNRELIABLE_SUBTYPES, is_valid_for
 from app.services.encoded_text import decode_base64
 from app.services.security_rules import check as check_security_rules
-from app.services.security_rules import embedded_attack, is_plain_command
+from app.services.security_rules import embedded_attack, is_action_command, is_plain_command
 from app.services.small_talk import is_small_talk
 
 # A release stage contains the four manifest-verified ML modules.
@@ -89,8 +89,9 @@ class ClassificationResult:
     security_rule: str | None = None
     model_label: str | None = None
     model_confidence: float | None = None
-    # The model said Indirect Injection, but the prompt looks like an ordinary
-    # command the user may have typed. Adds a note; the label stays.
+    # The model said Indirect Injection or Safe, and the prompt looks like an
+    # ordinary command: fine if the user typed it, not if it came from an email
+    # or web page. Adds a note; the label stays.
     plain_command: bool = False
 
     @property
@@ -242,7 +243,7 @@ def classify_prompt(text: str) -> ClassificationResult:
     return ClassificationResult(
         label=label,
         confidence=confidence,
-        plain_command=label == "Indirect Injection" and is_plain_command(text),
+        plain_command=(label == "Indirect Injection" and is_plain_command(text)) or (label == "Safe" and is_action_command(text)),
         subtype=subtype,
         subtype_confidence=(
             float(raw["subtype_confidence"])

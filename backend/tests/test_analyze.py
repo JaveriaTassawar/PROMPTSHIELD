@@ -33,8 +33,9 @@ ACCOUNT = {
     "email": "jawaria@ucp.edu.pk",
     "password": "a-strong-password",
 }
-REAL_CHECKPOINT = (
-    Path(__file__).resolve().parents[2] / "ml" / "models" / "run01_ck28371"
+REAL_CHECKPOINT = Path(
+    os.getenv("PROMPTSHIELD_TEST_CHECKPOINT")
+    or Path(__file__).resolve().parents[2] / "ml" / "models" / "run03"
 )
 
 

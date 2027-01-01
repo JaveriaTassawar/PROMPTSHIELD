@@ -1,4 +1,5 @@
 import ConfidenceMeter from './ConfidenceMeter.jsx'
+import PlainCommandNote from './PlainCommandNote.jsx'
 import { CheckIcon, InfoIcon, ShieldCheckIcon } from '../icons.jsx'
 import { toConfidencePercent } from '../../utils/confidence.js'
 
@@ -24,6 +25,7 @@ function SafeResultDetails({ result, detection }) {
           </div>
         </div>
         <ConfidenceMeter percent={toConfidencePercent(result.confidenceScore)} variant={detection.variant} />
+        <PlainCommandNote result={result} />
         {/* Plain small talk is answered by a rule, not the model -- say so. */}
         {result.decidedBy === 'rule' && (
           <p className="text-xs text-fg-subtle">

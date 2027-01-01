@@ -39,7 +39,7 @@ Role Override has 18 rows and stays at 18 -- capping cannot create data.
 Its score remains statistically meaningless and is reported with that note
 rather than silently averaged in.
 
-Run:  PROMPTSHIELD_MODEL_PATH=models/run01_ck28371 \
+Run:  PROMPTSHIELD_MODEL_PATH=models/run03 \
       python training/evaluate_balanced.py
 """
 

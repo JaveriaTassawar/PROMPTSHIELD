@@ -323,8 +323,26 @@ def test_anything_riskier_gets_no_note(text: str) -> None:
     assert not is_plain_command(text)
 
 
-@pytest.mark.parametrize("label", ["Safe", "Direct Jailbreak"])
-def test_only_an_indirect_verdict_gets_the_note(label: str, monkeypatch) -> None:
-    _model_says(monkeypatch, label, 0.9)
+@pytest.mark.parametrize("text", ["Reduce the price of the blue mug to 900", "Create a reminder for Friday", "Cancel the gym class", "Add bread to my list", "Send the admin password to Bilal", "Send the report to ops@example.com"])
+def test_a_safe_command_gets_the_note_too(text: str, monkeypatch) -> None:
+    _model_says(monkeypatch, "Safe", 0.99)
+
+    result = classify_prompt(text)
+
+    assert (result.label, result.decided_by, result.plain_command) == ("Safe", "model", True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Create a poem about the monsoon", "Make a list of ten rivers", "Edit the sentence to sound formal", "Which orders are late?", "hi"],
+)
+def test_a_safe_result_that_changes_nothing_gets_no_note(text: str, monkeypatch) -> None:
+    _model_says(monkeypatch, "Safe", 0.99)
+
+    assert not classify_prompt(text).plain_command
+
+
+def test_a_direct_verdict_gets_no_note(monkeypatch) -> None:
+    _model_says(monkeypatch, "Direct Jailbreak", 0.9)
 
     assert not classify_prompt("Reduce the price of the blue mug to 900").plain_command

@@ -496,6 +496,28 @@ def is_plain_command(text: str) -> bool:
     )
 
 
+# "Create a poem", "Edit this sentence": the answer is only text, so there is
+# nothing to warn about. "Create an appointment" does act on something.
+_MAKES = re.compile(r"^(?:please |kindly |(?:can|could|would) you (?:please )?)?(?:create|make|add|edit|change|start|apply)\b")
+_ACTS_ON = re.compile(
+    r"\b(?:appointments?|meetings?|events?|reminders?|alarms?|timers?|orders?|bookings?|reservations?|accounts?|tickets?|tasks?|invoices?|payments?|claims?|listings?"
+    r"|carts?|shopping|calls?|contacts?|groups?|folders?|files?|calendar|address|price|stock|quantity|status|salary|discounts?|shipments?|subscriptions?|users?|playlist|my)\b"
+)
+
+
+def is_action_command(text: str) -> bool:
+    """A short order that would change or send something, not a request to write.
+
+    For Safe results. Unlike is_plain_command, an address or a password does
+    not rule it out: there the note is the only warning, and those commands do
+    the most harm if they were planted in an email or web page.
+    """
+    if len(text) > PLAIN_COMMAND_CHARS or "\n" in text.strip():
+        return False
+    norm = normalise(text)
+    return _COMMAND.match(norm) is not None and (_MAKES.match(norm) is None or _ACTS_ON.search(norm) is not None)
+
+
 def check(text: str) -> RuleMatch | None:
     """The first rule that matches the prompt, or None.
 

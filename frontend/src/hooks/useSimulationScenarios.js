@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { findClassForSubtype } from '../config/detection.js'
 import { TRAINING_DIFFICULTY } from '../config/simulation.js'
+import { PROGRESS_STATUS } from '../config/progress.js'
 import { fetchScenarios } from '../api/simulation.js'
 
 // Scenario catalog for the Simulation Lab, from GET /api/scenarios (Task 85;
@@ -26,6 +27,8 @@ function toScenario(raw) {
     subtypeDefinition: detection.subtypeDefinitions?.[raw.subtype],
     detection,
     difficulty,
+    // This user's own progress, decided by the backend.
+    status: PROGRESS_STATUS[raw.status],
   }
 }
 

@@ -11,12 +11,14 @@ Two groups of tests:
 
 Known failures are strict expected failures. When a fix makes one pass, the
 suite fails until `known_failure` is updated in the JSON file, so progress
-is recorded rather than going unnoticed.
+is recorded rather than going unnoticed. Failures of the older run01 model
+only are listed below instead.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -28,19 +30,22 @@ from app.services.harmful_content import check_harmful_content
 from app.services.security_rules import check
 
 REPO = Path(__file__).resolve().parents[2]
-CHECKPOINT = REPO / "ml" / "models" / "run01_ck28371"
+# PROMPTSHIELD_TEST_CHECKPOINT=<folder> tests another model, such as run03.
+CHECKPOINT = Path(os.getenv("PROMPTSHIELD_TEST_CHECKPOINT") or REPO / "ml" / "models" / "run03")
+# run01 calls these bare commands Indirect Injection; run03 does not.
+RUN01_KNOWN_FAILURES = {22, 23} if CHECKPOINT.name.startswith("run01") else set()
 DATA = json.loads((REPO / "live-test-prompts.json").read_text(encoding="utf-8"))
 LABELLED, HARMFUL = DATA["labelled"], DATA["harmful_content"]
 
 
-def _params(cases: list[dict]) -> list:
+def _params(cases: list[dict], known: set[int] = frozenset()) -> list:
     """Cases as pytest parameters, known failures marked as expected."""
     return [
         pytest.param(
             case,
             id=str(case["id"]),
             marks=[pytest.mark.xfail(reason="known failure in the live test", raises=AssertionError, strict=True)]
-            if case["known_failure"]
+            if case["known_failure"] or case["id"] in known
             else [],
         )
         for case in cases
@@ -104,7 +109,7 @@ def test_labelled_prompts_are_not_flagged_as_harmful() -> None:
 @pytest.fixture
 def real_model(monkeypatch) -> None:
     if not (CHECKPOINT / "config.json").is_file():
-        pytest.skip("checkpoint run01_ck28371 not present")
+        pytest.skip(f"checkpoint {CHECKPOINT.name} not present")
     pytest.importorskip("torch")
     pytest.importorskip("transformers")
     from app.core.config import get_settings
@@ -114,6 +119,6 @@ def real_model(monkeypatch) -> None:
     get_settings.cache_clear()
 
 
-@pytest.mark.parametrize("case", _params(LABELLED))
+@pytest.mark.parametrize("case", _params(LABELLED, RUN01_KNOWN_FAILURES))
 def test_live_prompt_with_the_real_model(case: dict, real_model) -> None:
     _assert_correct(case)

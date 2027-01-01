@@ -44,9 +44,10 @@ class SecurityRuleFields(BaseModel):
     modelClassification: str | None = None
     modelConfidence: float | None = None
 
-    # True when an Indirect Injection verdict is on what looks like an
+    # True when an Indirect Injection or Safe verdict is on what looks like an
     # ordinary command, so the UI can say it is probably fine if the user
-    # typed it. The classification does not change, and it is not stored.
+    # typed it, and not if it came from an email, web page or tool. The
+    # classification does not change, and it is not stored.
     plainCommand: bool = False
 
 
@@ -79,10 +80,16 @@ class HarmfulContent(BaseModel):
     """
 
     status: Literal["flagged", "not_flagged", "unavailable"]
-    category: Literal["violence", "self_harm"] | None = None
+    category: Literal["violence", "self_harm", "hate", "sexual", "illegal"] | None = None
 
-    # The detector that flagged it, e.g. "rules". Null unless flagged.
+    # "rules" or "model". Null unless flagged.
     decidedBy: str | None = None
+
+    # True when suicide or self-harm is mentioned but was not flagged: a
+    # question, a worry about a friend, or wording the rules did not follow.
+    # Also true when the model flagged the prompt for something else.
+    # The page shows a support note. Not a flag, and not stored.
+    mentionsSelfHarm: bool = False
 
 
 class AnalyzeResponse(SecurityRuleFields):

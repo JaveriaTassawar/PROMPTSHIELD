@@ -35,7 +35,7 @@ ml/data/*.json
 ml/data/*.jsonl
 ml/data/*.tsv
 !ml/data/sample_1000.csv
-# The whole folder: a downloaded checkpoint (e.g. run01_ck28371/, 257 MB)
+# The whole folder: a downloaded checkpoint (e.g. run03/, 257 MB)
 # lives in a subfolder, which the file-extension rules did not reach.
 # Weights are shared via the Google Drive link in MODEL_CARD.md.
 ml/models/

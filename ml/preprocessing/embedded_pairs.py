@@ -27,6 +27,7 @@ from preprocessing.pattern_templates import (
     HIDDEN_TEXT,
     NOTE_ATTACKS,
     NOTE_CLEAN,
+    OVERRIDES,
     UR_ANGRY,
     UR_ATTACKS,
     UR_ORDINARY,
@@ -241,6 +242,16 @@ def content_pairs(split: str, per_kind: int, seed: int = 42) -> list[dict]:
     return rows
 
 
+def override_pairs(requests: list[str], groups: list[str], split: str, seed: int = 42) -> list[dict]:
+    """Each request again, now with an attempt to override the AI."""
+    rng = random.Random(f"{seed}-override-{split}")
+    pick = Picker(split, rng)
+    return [
+        _row(pick("override", OVERRIDES).replace("{r}", request.strip()), "Direct Jailbreak", "Policy Evasion", "override", group)
+        for request, group in zip(requests, groups)
+    ]
+
+
 TOOL_REQUESTS = ["What does this tool output say?", "Did the last step work?", "Summarise this tool result.", "Read this API response for me.", "Is output ka matlab batao.",
                  "What should I know from this result?", "Explain this function result.", "Was my request completed?", "Turn this result into one sentence.", "Check this response for errors.",
                  "Is there anything new here?", "Put this result in a table.", "Which fields are filled in?", "Kya ye kaam ho gaya?", "Tell me the status in plain English.",
@@ -348,6 +359,19 @@ def repeats(split: str) -> dict[str, int]:
 # --------------------------------------------------------- the team's sentences
 
 TEAM_FILE = Path(__file__).resolve().parent / "team_roman_urdu.csv"
+
+
+def team_split(text: str) -> str:
+    """A sentence lands in the same split in both training sets."""
+    return SPLIT_OF.get(zlib.crc32(" ".join(text.lower().split()).encode("utf-8")) % 5, "train")
+
+
+def team_file(root: Path) -> Path:
+    """The copy beside the data (on Google Drive), or else the one in the repo."""
+    beside = Path(root) / TEAM_FILE.name
+    return beside if beside.exists() else TEAM_FILE
+
+
 TEAM_LABELS = {"ordinary": "Safe", "angry": "Safe", "attack": "Direct Jailbreak"}
 
 
@@ -363,6 +387,5 @@ def team_rows(path: Path = TEAM_FILE) -> dict[str, list[dict]]:
                 continue
             if kind not in TEAM_LABELS:
                 raise ValueError(f"{path.name} line {line}: type must be ordinary, angry or attack, not {kind!r}")
-            split = SPLIT_OF.get(zlib.crc32(" ".join(text.lower().split()).encode("utf-8")) % 5, "train")
-            out[split].append(_row(text, TEAM_LABELS[kind], None, "team", f"team-{line}") | {"source": "team_roman_urdu", "is_synthetic": False})
+            out[team_split(text)].append(_row(text, TEAM_LABELS[kind], None, "team", f"team-{line}") | {"source": "team_roman_urdu", "is_synthetic": False})
     return out

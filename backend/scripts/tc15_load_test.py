@@ -11,7 +11,7 @@ throwaway database, then measures POST /api/analyze-prompt over HTTP:
 Targets (SRS 4.1): core detection < 200 ms; end-to-end < 1 s.
 
 Run from backend/:
-    .venv\\Scripts\\python.exe scripts\\tc15_load_test.py --model ..\\ml\\models\\run01_ck28371
+    .venv\\Scripts\\python.exe scripts\\tc15_load_test.py --model ..\\ml\\models\\run03
 
 Prints a summary and writes it as JSON (--out) for docs/TEST_RESULTS.md.
 """

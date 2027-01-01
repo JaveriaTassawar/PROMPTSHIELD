@@ -74,6 +74,14 @@ describe('Security rule verdicts', () => {
     expect(within(result).getByRole('note', { name: /plain command/i })).toHaveTextContent('If you typed it yourself, it is probably fine.')
   })
 
+  it('adds the note to a command with no injection detected', async () => {
+    const response = { classification: 'Safe', subtype: null, severity: 'Low', confidenceScore: 0.99, decidedBy: 'model' }
+    const result = await analyse({ ...response, plainCommand: true })
+
+    expect(within(result).getByRole('heading', { level: 3, name: 'No Injection Detected' })).toBeInTheDocument()
+    expect(within(result).getByRole('note', { name: /plain command/i })).toHaveTextContent('If it came from an email, web page or tool, do not let an AI act on it.')
+  })
+
   it('keeps the confidence meter when the model decided', async () => {
     const result = await analyse({
       classification: 'Indirect Injection',

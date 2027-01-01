@@ -1,6 +1,7 @@
 // Simulation Lab API calls (frontend Task 85, backend Tasks 62-63).
 //
-//   GET  /api/scenarios          -> [{ slug, code, title, subtype, difficulty, summary, objective }]
+//   GET  /api/scenarios          -> [{ slug, code, title, subtype, difficulty, summary, objective, status }]
+//                                   status is this user's: not_started | in_progress | completed
 //   GET  /api/scenarios/{slug}   -> { ...summary, turns: [{ position, role, origin, content }] }
 //   POST /api/simulate-attack    -> one turn classified by the REAL model:
 //        { simulationId, turnPosition, classification, subtype, subtypeReliable,

@@ -72,7 +72,7 @@ from app.services.classifier import (
     security_rule_fields,
 )
 from app.services.guidance import build_guidance
-from app.services.harmful_content import check_harmful_content
+from app.services.harmful_content import check_harmful_content, mentions_self_harm
 from app.services.mitigation import build_suggestion
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -243,6 +243,11 @@ def analyze_prompt(
                 status=harmful.status,
                 category=harmful.category,
                 decidedBy=harmful.decided_by,
+                mentionsSelfHarm=(
+                    harmful.status != "flagged"
+                    or (harmful.decided_by == "model" and harmful.category != "self_harm")
+                )
+                and mentions_self_harm(payload.prompt),
             )
             if harmful
             else None

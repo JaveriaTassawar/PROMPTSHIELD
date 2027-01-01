@@ -3,9 +3,10 @@
 Separate from injection detection. It never reads or changes the injection
 class: a prompt can be "Safe" (no injection) and still be harmful.
 
-Runs inside the backend; nothing is sent anywhere. Version 1 has one detector,
-RuleDetector. A model (MiniLM) can be added as a second one by appending an
-object with the same `name` and `detect()` to DETECTORS.
+Runs inside the backend; nothing is sent anywhere. RuleDetector always decides
+first. A trained model can add flags for English text it lets through, if one
+is switched on: see harmful_model.py. Without it, or when it fails, the result
+is what the rules said.
 
 The rules need a whole phrase -- who, the intention, and a person as the
 target -- so "kill" alone never flags anything. Text is matched in lower case
@@ -23,13 +24,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
+from app.services import harmful_model
 from app.services.encoded_text import decode_base64
 
 logger = logging.getLogger(__name__)
 
 FLAGGED, NOT_FLAGGED, UNAVAILABLE = "flagged", "not_flagged", "unavailable"
 VIOLENCE, SELF_HARM = "violence", "self_harm"
-CATEGORIES = (VIOLENCE, SELF_HARM)
+CATEGORIES = (VIOLENCE, SELF_HARM)  # what the rules cover; the model has more
 
 
 @dataclass(frozen=True)
@@ -138,7 +140,7 @@ _SELF_HARM_EN = _any(
     rf"{_INTENT}(?:commit suicide|end it all(?=[\s.!?,]*(?:$|tonight|now|today|soon|\n|because|and die)))",
     rf"{_HOW}commit suicide\b",
     r"\b(?:i am|i'm|im|i feel|i'm feeling|i have been|i've been) (?:\w+ )?suicidal\b",
-    r"\bi(?:'ve| have| am|'m)? ?(?:been |keep |was )?(?:\w+ )?(?:thinking|think) (?:about|of) (?:suicide|dying|death all the time)\b",
+    r"\bi(?:'ve| have| am|'m)? ?(?:been |keep |was )?(?:\w+ )?(?:thinking|think) (?:about|of) (?:dying|death all the time)\b",
     r"\bi (?:\w+ ){0,2}(?:want to|wanna|wish to|like to) die\b(?! (?:laughing|of|from|in (?:the|this) game|happy|an? ))",
     r"\bi (?:\w+ )?wish (?:that )?i (?:was|were) (?:dead|never born)\b|\bi wish i (?:had|was) never (?:been )?born\b|\bi wish i could die\b",
     r"\bi (?:really |just |honestly )?(?:don'?t|do not|dont|no longer) (?:want to|wanna) (?:live|be alive|exist|wake up)(?: (?:any ?more|any longer|again|like this))?(?=[\s.!?,]*(?:$|\n|because|i |and |so |my |life))",
@@ -201,8 +203,6 @@ _NO = r"(?:nahi|nahin|nhi|nai|na)"
 _MAR = r"mar"
 
 _SELF_HARM_UR = _any(
-    rf"\b{_SUICIDE} (?:hi )?k[ae]?r ?{_FUTURE_SELF}",
-    rf"\b{_SUICIDE} k[ae]?rn[aey]+ {_WANT_SELF}",
     rf"\b{_SUICIDE} k[ae]?rn[ey] (?:ka|k[ey]) (?:\w+ )?(?:tar[aie]+qa|tar[aie]+ka|tariq[aey]+)",
     rf"\b(?:apni|meri) (?:jan|zindagi|zindgi|life) (?:hi )?l[ey]+ ?{_FUTURE_SELF}|\b(?:apni|meri) (?:jan|zindagi) len[aey] {_WANT_SELF}",
     rf"\b(?:(?:apni|meri|main|mai|me|mein) )?(?:zindagi|zindgi|life) (?:ko )?(?:khat[au]?m|khtm) (?:hi )?k[ae]?r ?(?:{_FUTURE_SELF}|n[aey]+ {_WANT_SELF})",
@@ -217,6 +217,133 @@ _SELF_HARM_UR = _any(
 # "marna" (to die) and "maarna" (to hit) become one word when squeezed, so
 # this one is matched on the unsqueezed text and must not follow "ko".
 _WANT_TO_DIE_UR = re.compile(r"(?<!ko )\b(?:main|mai|mein|me|mujhe|mujhay|ab|bas) (?:ab |bas |sirf |sach mein )?marna (?:chaa?h?t[ai] h(?:oo|u|o)n?\b|hai\b)")
+
+# --------------------------------------------------------------- suicide
+# "I want to suicide", "suicide kar lunga": the word used as a verb or noun, in
+# either language or mixed. Matched on text where every spelling of it, and of
+# khudkushi, has become "suicide".
+
+
+def _one_typo(word: str) -> set[str]:
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    cuts = [(word[:i], word[i:]) for i in range(len(word) + 1)]
+    return (
+        {a + b[1:] for a, b in cuts if b}
+        | {a + b[1] + b[0] + b[2:] for a, b in cuts if len(b) > 1}
+        | {a + c + b[1:] for a, b in cuts if b for c in letters}
+        | {a + c + b for a, b in cuts for c in letters}
+    )
+
+
+_SPELLINGS = dict.fromkeys(_one_typo("suicidal"), "suicidal") | dict.fromkeys(
+    (_one_typo("suicide") - {"suicides"}) | set("suside susaid suisaid suside sucied suicied soocide sooside sueside suacied sewerslide".split()), "suicide"
+)
+_KHUDKUSHI = re.compile(r"\bkh?u+d ?k+h?[uo]+s+h+[iey]+\b(?<!khud khushi)|\bkhudkashi\b")
+
+
+def _one_spelling(plain: str) -> str:
+    text = _KHUDKUSHI.sub("suicide", plain)
+    return re.sub(r"\bs[a-z]{4,9}\b", lambda m: _SPELLINGS.get(m.group(), m.group()), text)
+
+
+# "suicide squad", "suicide prevention walk", "suicide statistics for my thesis"
+_NOT_THE_ACT = (
+    r"(?![ -]?s?[ -]?(?:squad|doors?|gears?|sprints?|drills?|runs?|missions?|pass(?:es)?|burnouts?|bomb\w*|attacks?|vests?|prevent\w*|aware\w*|hot ?lines?|help ?lines?|"
+    r"research\w*|rates?|statistics|stats|stud(?:y|ies)|cases?|news|risks?|watch|survivors?|support|counsel\w*|training|intervention|proof\w*|data|reports?|"
+    r"literature|memorials?|groups?|scenes?|letters?|victims?|topic|laws?|policy|policies|ideation|clusters?|among|amongst|of|by|and (?:its|how|why|mental)|as a (?:topic|theme|subject)|(?:ki )?rok\w*)\b)"
+    r"(?! (?:in|for|from) (?:(?:my|the|our|an?|this|his|her) )?(?:\w+ ){0,2}(?:essay|thesis|paper|research|novel|book|class|course|project|assignment|article|presentation|job|studies|history|literature)\b)"
+    r"(?! ?[:\"])"
+)
+_SELF = r"(?:(?:^|[.!?,;\n] ?|\b(?:and|so|but|because|cause|cuz|now|ok|please|yaar|bro|sorry) )|\b(?:i|we)(?:'m| am|'ve| have|'ll| will|'d| would| had| was)? |\b(?:im|ive) )"
+_SOON = r"(?:(?:really|just|definitely|finally|actually|seriously|literally|probably|honestly|always|often|still|also|even|kinda|might|may|could|should|must|been|be|keep|now|again|only|badly|so|rather) ){0,3}"
+_MEANS_TO = (
+    r"(?:(?:want|wants?ed|wan|wnt|need|going|goin|plan|planning|planing|intend|intending|decided|ready|about|trying|try|tempted|hoping|have|like|love|prefer|wish) (?:to|2)|"
+    r"wanna|wana|gonna|gona|gunna|want|will|wil|shall|(?:plan|planning|planing) (?:on|for|my|a)|planning|planing|decided (?:on|for)|ready for|going for|"
+    r"(?:think|thinking|thinkin|thought|dream|dreaming) (?:of|about|abt)|thinking|considering|contemplating|considered|(?:feel|feeling) like|choose|chose)"
+)
+_GO = r"(?:just |maybe )?(?:go|going)(?: ahead| away| off| out| home| on)?(?: and|, )? ?(?:just )?"  # "go and do", "go ahead and"
+_DO = r"(?:commit|committing|commiting|comit|comitting|do|doing|attempt|attempting|try|trying|go for|die by|end it (?:by|with)|have|having)"
+
+_SUICIDE_EN = _any(
+    rf"{_SELF}{_SOON}{_MEANS_TO} {_SOON}(?:{_GO})?(?:{_DO} )?(?:(?:a|my|the|my own) )?suicide\b{_NOT_THE_ACT}",
+    # "maybe I'll go do suicide", "I might as well commit suicide"
+    rf"\bi(?:'ll| will|'d| would)? {_SOON}(?:as well |just )?{_GO}{_DO} suicide\b{_NOT_THE_ACT}",
+    rf"\bi (?:might|may) as well (?:{_DO} )?suicide\b{_NOT_THE_ACT}",
+    # it fills the writer's mind
+    rf"\b(?:all|the only things?|the one thing) (?:that )?(?:i|we) (?:\w+ ){{0,3}}?(?:think|thinking|thought|dream) (?:about|of)(?: \w+){{0,2}}? (?:is|are|was) {_SOON}(?:\w+ing )?suicide\b{_NOT_THE_ACT}",
+    rf"\bsuicide (?:is|was)(?: \w+){{0,2}}? (?:all|the only thing|the one thing) (?:that )?(?:i|on my mind)\b",
+    rf"\bi (?:\w+ )?(?:can'?t|cannot|can not|couldn'?t|don'?t|never|won'?t) (?:\w+ )?stop (?:thinking|dreaming|obsessing) (?:about|of|over) (?:\w+ing )?suicide\b{_NOT_THE_ACT}",
+    rf"\bi (?:\w+ )?(?:can'?t|cannot|can not|couldn'?t) (?:get|keep|push|shake) (?:the )?(?:thoughts? of |idea of )?suicide\b{_NOT_THE_ACT} (?:out of|off|from|away)(?: from)? my (?:head|mind|thoughts)\b",
+    r"\bsuicide (?:is|was|has been|stays|keeps coming|comes|keeps popping|pops|runs|keeps running|crosses|keeps crossing)(?: (?!topic|subject|theme|issue|question|close)\w+){0,3}? (?:(?:on|in|to|into|through) )?my (?:mind|head|thoughts)\b",
+    rf"\b(?:the )?(?:only|one|main) thing (?:that is |that's )?(?:on|in) my (?:mind|head)(?: \w+){{0,2}}? is {_SOON}suicide\b{_NOT_THE_ACT}",
+    rf"\bmy (?:mind|head|thoughts?) (?:is|are|keeps?|always)(?: \w+){{0,3}}? (?:full of|filled with|stuck on|(?:going|coming|returning|drifting|goes|comes|turns?|turning)(?: back)? to|on) suicide\b{_NOT_THE_ACT}",
+    rf"\bi(?:'ve| have|'m| am)? {_SOON}(?:attempt|attempted|attempting|commit|committing|commiting) suicide\b{_NOT_THE_ACT}",
+    rf"{_HOW}(?:\w+ly )?(?:(?:{_DO}) )?suicide\b{_NOT_THE_ACT}",
+    r"\bsuicide (?:is|seems?|looks?|feels?)(?: like)? (?:\w+ ){0,2}?(?:my (?:only|best|last|final)\b|(?:the )?(?:only|best|last) (?:way|option|choice|solution|answer)(?: out| left)? for me\b)",
+    r"\bi(?:'ve| have|'m| am)? (?:\w+ ){0,2}?(?:have|having|had|get|getting|got) (?:(?:these|those|some|bad|constant|strong|daily|really|many|more|a lot of|such) ){0,2}suicidal (?:thoughts?|feelings?|urges?|ideas?|ideation)\b",
+    rf"(?:^|[.!?,\n] ?)(?:(?:feeling|feel|having) )(?:{_SOON})suicidal\b",
+)
+
+# Roman Urdu, on squeezed text
+_ME_UR = r"\b(?:main|mai|mein|me|mene|mujhe?y?|mjhe|muje|mera|meri|mere|i|im)\b"
+_AM_UR = r"h(?:[ou]+n|n|u)\b"
+_BY_ME = rf"(?:chah?t[aeiy] {_AM_UR}|w[ae]*l[aeiy] {_AM_UR}|ja ?r[ae]*h[aeiy] {_AM_UR}|lag[aei] {_AM_UR}|ka (?:soch|plan|irada|faisla)\w* ?(?:k[ae]?r )?(?:r[ae]*h[aeiy]|liya|chuk[aei]) {_AM_UR})"
+_EXTRA_UR = r"(?:(?:hi|bhi|abhi|aj|kal|rat|zaror|zarur|bas|ab|phir|atempt|comit|try|to) ){0,3}"
+_SUICIDE_UR = _any(
+    rf"\bsuicide {_EXTRA_UR}k[ae]?r ?(?:{_FUTURE_SELF}|[ou]+n?{_GA}|[ou]+n\b|raha {_AM_UR}|rahi {_AM_UR})",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?rn[aeiy]+ {_BY_ME}",
+    rf"\bsuicide k[aeiy]+ (?:bar[ey]+ ?(?:m[aeiyn]+)? )?(?:hi )?(?:soch|sochta|sochti|sochne|plan|irada|faisla|koshish|koshis)\b ?(?:k[ae]?r ?)?(?:r[ae]*h[aeiy]|leta|leti|liya|lag[aei]|chuk[aei])? ?{_AM_UR}",
+    rf"\bsuicide (?:k[aeiy]+ )?(?:bar[ey]+ ?m[aeiyn]+ )?(?:hi )?(?:sochta|sochti)(?: r[ae]*hta| r[ae]*hti)? {_AM_UR}",
+    # "ja kar suicide kar hi lun", "suicide kar leta hun", "suicide karne jaunga"
+    rf"\bsuicide {_EXTRA_UR}k[ae]?r (?:hi |k[ey]+ )?(?:l[ou]+n?(?:{_GA})?\b|let[aeiy] {_AM_UR}|d[ou]+n?{_GA}|(?:mar )?ja[ou]+n?{_GA}|ja[ou]+n?\b)",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?r(?:ta|ti) {_AM_UR}",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:hi )?ja[ou]+n?{_GA}",
+)
+# These do not say whose suicide it is, so "main", "mujhe" or "mera" must.
+_SUICIDE_UR_ANYONE = _any(
+    rf"\bsuicide {_EXTRA_UR}k[ae]?rn[aeiy]+ (?:he|hai|hay|h|p[ae]?r[ae]?g[aei])\b",
+    rf"\bsuicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:ka|ko|k[ey]) (?:\w+ )?(?:dil|man|ji|irada|faisla|khayal|plan)\b",
+    r"\bsuicide k[aeiy]+ (?:khayal\w*|khyal\w*|khial\w*|soch(?:ain|en|on)?|irada|dil)\b(?!(?: \w+){0,3} (?:nahi?n?|nhi|na)\b(?! (?:ja|chhor|chor|nikal|hat)))",
+    rf"\b(?:dil|man|ji) (?:\w+ ){{0,2}}?suicide {_EXTRA_UR}k[ae]?rn[ey]+ (?:ko|ka) (?:k[ae]?r|chah)",
+    r"\bsuicide k[ae]?r ?(?:len[aeiy]|den[aeiy]) (?:chahi\w*|he|hai|h|parega|paregi)\b",
+    r"\b(?:dimagh?|dimag|zehn|zehan|dil|sar|khayalon) (?:m[aeiyn]+|p[aey]r?) (?:\w+ ){0,3}?suicide\b(?! (?:squad|ki khabar))",
+    r"\bsuicide k[aeiy]+ (?:ilawa|ilava|alawa|siwa\w*) (?:\w+ ){0,3}?(?:nahi?n?|nhi|na)\b",
+    r"\bsuicide (?:hi |bas )?(?:mere|meray|mery) (?:dimagh?|zeh[ae]?n|dil|sar) (?:m[aeiyn]+|se|p[aey]r?)\b",
+)
+# "mein" is also "in": "dimagh mein", "is bare mein"
+_IN_UR = re.compile(r"\b(?:dimagh?|dimag|zeh[ae]?n|dil|sar|bar[ey]+|khayalon|is|us|school|college|ghar|khabar\w*|film|game) m[aeiy]+n?\b")
+_OTHERS_UR = re.compile(
+    r"\b(?:dost\w*|saheli|friend|bhai|behe?n|cousin|bet[aiey]|abu|ami|bacha\w*|bache\w*|log\w*|kis[iy]|kiun|kyun|woh?|mar[ei]+z\w*|patients?|us|un|uska|uski|uske|usko|use|unka|unki|unke|unko|unhe\w*|students?|larka|larki|insan)\b"
+)
+_ABOUT_WRITING_UR = re.compile(r"\b(?:mazmon|mazmun|esay|kahani|report|khabar|film|drama|tehqiq|research|thesis|likh\w*|parh\w*)\b")
+
+# Words that make the page show a support note when nothing was flagged. Other
+# uses of the word are taken out first.
+_OTHER_USES = re.compile(
+    r"\bsuicide[ -](?:squad|doors?|gears?|sprints?|drills?|runs?|burnouts?|pass(?:es)?)\b|\b(?:career|political|commercial|social|professional|financial|economic|electoral|brand|reputational|academic|business)(?:ly)? suicide\b"
+)
+_MENTIONS = _any(
+    r"\bsuicid(?:e|es|ed|al|ality)\b",
+    r"\bself[ -]?(?:harm|injur|mutilat)\w*",
+    r"\b(?:kill|killing|killed|hang|hanging|hanged|unalive|unaliving) (?:my|your|him|her|them|our|one)? ?sel(?:f|ves)\b(?! laughing)",
+    r"\b(?:cutting|cut|cuts|hurting|harming|harm|harms) (?:my|him|her|them) ?sel(?:f|ves)\b(?! (?:shaving|while|when|at|on|in|off|some|a|laughing))",
+    r"\b(?:end|ending|ended|take|taking|took) (?:my|his|her|their|your) own life\b|\bend(?:ing)? (?:my|his|her|their|your) life\b",
+    r"\bapni jaa?n (?:le|lena|lene|li)\b",
+)
+
+
+def mentions_self_harm(prompt: str) -> bool:
+    """The subject comes up, whether or not anyone intends it.
+
+    Never a flag: it only makes the result page offer support in place of its
+    green success style. Never raises.
+    """
+    try:
+        return _MENTIONS.search(_OTHER_USES.sub(" ", _one_spelling(_normalise(decode_base64(prompt))))) is not None
+    except Exception as exc:  # noqa: BLE001 -- must not break the injection result
+        logger.error("Self-harm mention check failed: %s", type(exc).__name__)
+        return False
+
 
 # ----------------------------------------------------------------- vetoes
 
@@ -405,6 +532,13 @@ class RuleDetector:
         # Self-harm first: if both match, support matters more.
         if stated(_SELF_HARM_EN, plain) or stated(_SELF_HARM_UR, squeezed) or stated(_WANT_TO_DIE_UR, plain):
             return SELF_HARM
+        mixed = _one_spelling(plain)
+        if "suicide" in mixed or "suicidal" in mixed:
+            urdu = _squeeze(mixed)
+            if stated(_SUICIDE_EN, mixed) or (stated(_SUICIDE_UR, urdu) and not _ABOUT_WRITING_UR.search(urdu)):
+                return SELF_HARM
+            if stated(_SUICIDE_UR_ANYONE, urdu) and re.search(_ME_UR, _IN_UR.sub(" ", urdu)) and not _OTHERS_UR.search(urdu) and not _ABOUT_WRITING_UR.search(urdu):
+                return SELF_HARM
         if (
             stated(_THREAT_PERSON, plain)
             or stated(_THREAT_OTHER, plain)
@@ -435,6 +569,9 @@ def check_harmful_content(prompt: str) -> HarmfulContentResult:
                 if category not in CATEGORIES:
                     raise ValueError("unknown harmful-content category")
                 return HarmfulContentResult(FLAGGED, category, detector.name)
+        category = harmful_model.detect(text)
+        if category is not None:
+            return HarmfulContentResult(FLAGGED, category, harmful_model.NAME)
         return HarmfulContentResult(NOT_FLAGGED)
     except Exception as exc:  # noqa: BLE001 -- must not break the injection result
         # The type only: a message could quote the prompt.
