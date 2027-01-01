@@ -58,7 +58,34 @@ def test_openapi_schema_builds(client: TestClient) -> None:
     assert "/health" in schema.json()["paths"]
 
 
-def test_placeholder_secret_rejected_outside_development(monkeypatch) -> None:
+@pytest.fixture
+def production_db_settings(monkeypatch):
+    """Exercise Settings only. No connection to the synthetic host is opened."""
+    from secrets import token_hex
+
+    host = "ep-fixture-pooler.invalid.neon.tech"
+    monkeypatch.setenv("APPROVED_NEON_HOST", host)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        f"postgresql+psycopg://fixture:{token_hex(16)}@{host}/neondb?sslmode=verify-full",
+    )
+
+
+@pytest.mark.parametrize("invalid", ["host", "tls", "sqlite"])
+def test_production_requires_verified_pool(monkeypatch, production_db_settings, invalid):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET_KEY", "x" * 48)
+    if invalid == "host":
+        monkeypatch.setenv("APPROVED_NEON_HOST", "ep-other-pooler.invalid.neon.tech")
+    elif invalid == "tls":
+        monkeypatch.setenv("DATABASE_URL", os.environ["DATABASE_URL"].replace("verify-full", "require"))
+    else:
+        monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
+    with pytest.raises(RuntimeError, match="Approved pooled PostgreSQL"):
+        Settings()
+
+
+def test_placeholder_secret_rejected_outside_development(monkeypatch, production_db_settings) -> None:
     """Production must not boot with the .env.example placeholder."""
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("JWT_SECRET_KEY", PLACEHOLDER_SECRET)
@@ -67,7 +94,7 @@ def test_placeholder_secret_rejected_outside_development(monkeypatch) -> None:
         Settings()
 
 
-def test_short_secret_rejected_outside_development(monkeypatch) -> None:
+def test_short_secret_rejected_outside_development(monkeypatch, production_db_settings) -> None:
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("JWT_SECRET_KEY", "too-short")
 
@@ -75,7 +102,7 @@ def test_short_secret_rejected_outside_development(monkeypatch) -> None:
         Settings()
 
 
-def test_long_secret_accepted_in_production(monkeypatch) -> None:
+def test_long_secret_accepted_in_production(monkeypatch, production_db_settings) -> None:
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("JWT_SECRET_KEY", "x" * 48)
 

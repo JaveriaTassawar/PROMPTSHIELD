@@ -54,3 +54,63 @@ hf_token*
 # OS / editor
 .DS_Store
 .vscode/
+
+# Deployment secrets, CLI metadata and local credentials
+.env.*
+!.env.example
+!.env.*.example
+.envrc
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.token
+credentials.json
+service-account*.json
+.npmrc
+Phase4-command-review.txt
+
+# Local state, database files and journals
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3-*
+*.db3
+*.dump
+*.sql.gz
+*.log
+
+# Temporary builds and generated Python files
+env/
+ENV/
+.venv*/
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.vite/
+coverage/
+.coverage*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Model artifacts and build-only activation marker
+model_artifacts/
+runtime_ml/
+backend/app/verified_cpu.py
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+*.h5
+*.tflite
+*.joblib
+*.pkl
+*.gguf
+*.safetensors.*

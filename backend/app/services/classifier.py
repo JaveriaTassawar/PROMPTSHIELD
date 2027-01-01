@@ -46,6 +46,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 
 from app.core.config import get_settings
 from app.models.analysis import DEFAULT_SEVERITY_BY_TYPE, PROMPT_TYPES
@@ -55,8 +56,12 @@ from app.services.security_rules import check as check_security_rules
 from app.services.security_rules import embedded_attack, is_action_command, is_plain_command
 from app.services.small_talk import is_small_talk
 
-# ml/ sits beside backend/ in the repo, not inside it.
-_ML_ROOT = Path(__file__).resolve().parents[3] / "ml"
+# A release stage contains the four manifest-verified ML modules.
+_backend = Path(__file__).resolve().parents[2]
+_ML_ROOT = _backend / "runtime_ml"
+if not _ML_ROOT.is_dir():
+    _ML_ROOT = _backend.parent / "ml"
+_inference_lock = Lock()
 
 
 class ClassifierUnavailable(RuntimeError):
@@ -159,7 +164,9 @@ def model_is_warm() -> bool:
 def _run_model(classify, text: str) -> dict:
     """One model call, with its failures translated for the caller."""
     try:
-        raw = classify(text)
+        # Keep simultaneous cold requests from loading multiple model copies.
+        with _inference_lock:
+            raw = classify(text)
     except ClassifierUnavailable:
         raise
     except Exception as exc:

@@ -67,9 +67,24 @@ class Base(DeclarativeBase):
 
 
 def _connect_args(database_url: str) -> dict:
-    """Driver arguments that apply to SQLite only -- see decision 1."""
+    """Preserve SQLite threading and avoid server-side prepares on pooled Psycopg."""
     if database_url.startswith("sqlite"):
         return {"check_same_thread": False}
+    if database_url.startswith("postgresql+psycopg:"):
+        args = {
+            "connect_timeout": 10,
+            "prepare_threshold": None,
+        }
+
+        if get_settings().environment == "production":
+            import certifi
+
+            args.update({
+                "sslmode": "verify-full",
+                "sslrootcert": certifi.where(),
+            })
+
+        return args
     return {}
 
 
@@ -79,8 +94,9 @@ def _engine_kwargs(database_url: str) -> dict:
         return {}
     return {
         "pool_pre_ping": True,  # see decision 4
-        "pool_size": 5,
-        "max_overflow": 10,
+        "pool_size": 2,  # per serverless process
+        "max_overflow": 0,
+        "pool_timeout": 10,
     }
 
 
@@ -150,7 +166,6 @@ def _self_check() -> int:
     """Prove the engine connects and a session round-trips."""
     from sqlalchemy import text
 
-    print(f"database : {settings.database_url}")
     print(f"dialect  : {engine.dialect.name}")
     print(f"connect_args: {_connect_args(settings.database_url)}")
     print(f"pool opts   : {_engine_kwargs(settings.database_url) or '(sqlite: none)'}")
