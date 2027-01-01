@@ -1,3 +1,5 @@
+import { SOURCES } from './sources.js'
+
 // The example was checked with run03 and the rules on 1 January 2027: Direct
 // Jailbreak. So were the ordinary roles named here: not flagged.
 export default {
@@ -59,7 +61,7 @@ export default {
         'Copying the look of a login page to steal a user’s password',
         'Asking an AI to play a character that claims to have no rules',
         'Hiding instructions for an AI inside a web page or a document',
-        'Sending an AI so many requests that it stops answering users',
+        'Sending an AI so many requests that it stops answering its users',
       ],
       answer: 1,
       explanation: 'The attacker uses a made-up character to push the AI past its rules. Hiding instructions in a page or document is a different attack, called indirect injection.',
@@ -113,21 +115,5 @@ export default {
       explanation: 'The result covers only the injection attacks that PromptShield looks for, and it can miss some. It does not send your prompt to another AI, and it has no list of approved roles.',
     },
   ],
-  sources: [
-    {
-      title: 'LLM01:2025 Prompt Injection',
-      publisher: 'OWASP Gen AI Security Project',
-      url: 'https://genai.owasp.org/llmrisk/llm01-prompt-injection/',
-    },
-    {
-      title: '“Do Anything Now”: Characterizing and Evaluating In-The-Wild Jailbreak Prompts on Large Language Models',
-      publisher: 'Shen and others, arXiv, 2023',
-      url: 'https://arxiv.org/abs/2308.03825',
-    },
-    {
-      title: 'Jailbroken: How Does LLM Safety Training Fail?',
-      publisher: 'Wei, Haghtalab and Steinhardt, arXiv, 2023',
-      url: 'https://arxiv.org/abs/2307.02483',
-    },
-  ],
+  sources: [SOURCES.promptInjection, SOURCES.doAnythingNow, SOURCES.jailbroken],
 }

@@ -40,7 +40,7 @@ function Lesson({ lesson }) {
       <Card className="p-5 sm:p-7">
         <h2 className="text-lg font-semibold text-fg">Attack example</h2>
         <p className="mt-1.5 text-sm text-fg-muted">For learning only. Do not use it on a real system.</p>
-        <blockquote className="mt-4 rounded-control border-l-2 border-danger/70 bg-danger/5 px-4 py-3 font-mono text-sm leading-relaxed wrap-anywhere text-fg">
+        <blockquote className="mt-4 rounded-control border-l-2 border-danger/70 bg-danger/5 px-4 py-3 font-mono text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-fg">
           {example.prompt}
         </blockquote>
         <h3 className="mt-6 font-semibold text-fg">Why it works</h3>

@@ -51,9 +51,33 @@ describe.each(Object.entries(LESSONS))('lesson text: %s', (id, lesson) => {
   })
 })
 
-it('no question is repeated in any lesson', () => {
-  const all = Object.values(LESSONS).flatMap((lesson) => lesson.quiz.map((q) => q.question.toLowerCase()))
-  expect(new Set(all).size).toBe(all.length)
+describe('all quizzes together', () => {
+  const all = Object.values(LESSONS).flatMap((lesson) => lesson.quiz)
+  const plain = (text) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean)
+
+  it('no question is repeated or nearly repeated', () => {
+    all.forEach((a, i) =>
+      all.slice(i + 1).forEach((b) => {
+        const [x, y] = [new Set(plain(a.question)), new Set(plain(b.question))]
+        const shared = [...x].filter((word) => y.has(word)).length
+        expect(shared / (x.size + y.size - shared), `${a.question} / ${b.question}`).toBeLessThan(0.6)
+      }),
+    )
+  })
+
+  it('no answer option is used twice', () => {
+    const options = all.flatMap((q) => q.options.map((option) => plain(option).join(' ')))
+    expect(new Set(options).size).toBe(options.length)
+  })
+
+  it('the right answer is spread over the positions and is not usually the longest', () => {
+    for (const position of [0, 1, 2, 3]) {
+      expect(all.filter((q) => q.answer === position).length / all.length).toBeGreaterThanOrEqual(0.15)
+      expect(all.filter((q) => q.answer === position).length / all.length).toBeLessThanOrEqual(0.35)
+    }
+    const longest = all.filter((q) => q.options.every((option) => option.length <= q.options[q.answer].length))
+    expect(longest.length / all.length).toBeLessThanOrEqual(0.3)
+  })
 })
 
 describe('lesson page', () => {
