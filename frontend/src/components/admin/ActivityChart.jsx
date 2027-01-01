@@ -1,8 +1,9 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { displayLabel } from '../../config/detection.js'
 
 // Bottom to top. Colours are the app's own class colours.
 const SERIES = [
-  { key: 'safe', label: 'Safe', color: 'var(--color-safe)' },
+  { key: 'safe', label: displayLabel('Safe'), color: 'var(--color-safe)' },
   { key: 'directJailbreak', label: 'Direct Jailbreak', color: 'var(--color-danger)' },
   { key: 'indirectInjection', label: 'Indirect Injection', color: 'var(--color-warning)' },
 ]

@@ -6,7 +6,9 @@ import CategoryFilter from '../components/learning/CategoryFilter.jsx'
 import LearningProgressSummary from '../components/learning/LearningProgressSummary.jsx'
 import TutorialCard from '../components/learning/TutorialCard.jsx'
 import { LEARNING_CATEGORIES } from '../config/learningModules.js'
+import { PROGRESS_STATUS } from '../config/progress.js'
 import { findNavItem } from '../config/navigation.js'
+import { LESSONS } from '../content/lessons/index.js'
 import { useLearningProgress } from '../hooks/useLearningProgress.js'
 
 const NAV_ITEM = findNavItem('/learning')
@@ -15,7 +17,7 @@ const NAV_ITEM = findNavItem('/learning')
 // progress and XP saved to the signed-in account via the learning progress API.
 function LearningHubPage() {
   const [category, setCategory] = useState('all')
-  const { status, modules, completedIds, xp, progressError, saveError, toggleComplete } = useLearningProgress()
+  const { status, modules, statuses, completedCount, xp, progressError, saveError, toggleComplete } = useLearningProgress()
 
   if (status === 'loading') return <PageLoading label="Loading tutorials…" />
 
@@ -48,7 +50,7 @@ function LearningHubPage() {
           {progressError && <Alert variant="error">{progressError}</Alert>}
           {saveError && <Alert variant="error">{saveError}</Alert>}
 
-          <LearningProgressSummary completed={completedIds.length} total={modules.length} xp={progressError ? null : xp} />
+          <LearningProgressSummary completed={completedCount} total={modules.length} xp={progressError ? null : xp} />
 
           <section aria-labelledby="tutorials-heading" className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -66,7 +68,7 @@ function LearningHubPage() {
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visible.map((module, index) => (
                   <li key={module.id} className="animate-fade-up" style={{ animationDelay: `${index * 50}ms` }}>
-                    <TutorialCard module={module} completed={completedIds.includes(module.id)} onToggle={toggleComplete} />
+                    <TutorialCard module={module} status={PROGRESS_STATUS[statuses[module.id]]} hasLesson={Object.hasOwn(LESSONS, module.id)} onToggle={toggleComplete} />
                   </li>
                 ))}
               </ul>

@@ -11,6 +11,7 @@ import AnalyzerPage from './pages/AnalyzerPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import SplashPage from './pages/SplashPage.jsx'
 import LearningHubPage from './pages/LearningHubPage.jsx'
+import LearningModulePage from './pages/LearningModulePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
@@ -45,6 +46,7 @@ function App() {
           <Route path="/simulation/:scenarioId" element={<SimulationSessionPage />} />
           <Route path="/simulation/:scenarioId/results" element={<SimulationResultsPage />} />
           <Route path="/learning" element={<LearningHubPage />} />
+          <Route path="/learning/:moduleId" element={<LearningModulePage />} />
           <Route
             path="/analytics"
             element={

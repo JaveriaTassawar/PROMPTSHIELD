@@ -77,6 +77,10 @@ SEVERITY_LEVELS = ("Low", "Medium", "High", "Critical")
 # How a verdict was reached; see AnalysisResult.decided_by.
 DECIDED_BY = ("model", "rule", "security-rule")
 
+# The separate harmful-content check (services/harmful_content.py).
+HARMFUL_STATUSES = ("flagged", "not_flagged", "unavailable")
+HARMFUL_CATEGORIES = ("violence", "self_harm", "hate", "sexual", "illegal")
+
 # Severity implied by classification when the caller does not supply one.
 # Safe is always Low; attacks default to High and may be downgraded by the
 # mitigation logic in Task 57.
@@ -144,6 +148,13 @@ class AnalysisResult(Base):
     model_prompt_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     model_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
+    # The harmful-content check, separate from the injection class above. All
+    # null when the check was off or the row is older than the check: not
+    # checked, which is different from "not_flagged".
+    harmful_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    harmful_category: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    harmful_decided_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
     analysed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -206,6 +217,14 @@ class AnalysisResult(Base):
         CheckConstraint(
             "confidence_score >= 0.0 AND confidence_score <= 1.0",
             name="ck_analysis_confidence_range",
+        ),
+        CheckConstraint(
+            "harmful_status IS NULL OR harmful_status IN ('" + "', '".join(HARMFUL_STATUSES) + "')",
+            name="ck_analysis_harmful_status_valid",
+        ),
+        CheckConstraint(
+            "harmful_category IS NULL OR harmful_category IN ('" + "', '".join(HARMFUL_CATEGORIES) + "')",
+            name="ck_analysis_harmful_category_valid",
         ),
         CheckConstraint(
             "latency_ms IS NULL OR latency_ms >= 0",

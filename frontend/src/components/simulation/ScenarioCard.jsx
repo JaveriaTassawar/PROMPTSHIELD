@@ -1,5 +1,6 @@
 import Badge from '../Badge.jsx'
 import DifficultyBadge from './DifficultyBadge.jsx'
+import ProgressStatus from '../ProgressStatus.jsx'
 import { CheckIcon } from '../icons.jsx'
 
 const ACCENT_BAR = { danger: 'bg-danger', warning: 'bg-warning' }
@@ -38,8 +39,9 @@ function ScenarioCard({ scenario, name, checked, onSelect }) {
       <span className="mt-3 text-sm text-fg-muted">{scenario.summary}</span>
 
       <span className="mt-auto flex items-center pt-4">
-        <span className="w-full border-t border-border/60 pt-3">
+        <span className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
           <DifficultyBadge difficulty={scenario.difficulty} />
+          <ProgressStatus status={scenario.status} />
         </span>
       </span>
     </label>

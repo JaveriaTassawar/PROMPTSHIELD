@@ -1,11 +1,15 @@
+import { Link } from 'react-router-dom'
 import Badge from '../Badge.jsx'
-import { CheckIcon } from '../icons.jsx'
+import ProgressStatus from '../ProgressStatus.jsx'
+import { ArrowRightIcon } from '../icons.jsx'
+import CompleteButton from './CompleteButton.jsx'
 
 const ACCENT_BAR = { safe: 'bg-safe', danger: 'bg-danger', warning: 'bg-warning' }
 
-// One tutorial module. The completion toggle is a real button with
-// aria-pressed; completion is shown by text and icon, not colour alone.
-function TutorialCard({ module, completed, onToggle }) {
+// One tutorial module: where the user is, a link to the lesson if there is one,
+// and the button that marks it complete.
+function TutorialCard({ module, status, hasLesson, onToggle }) {
+  const completed = status?.id === 'completed'
   return (
     <article
       className={`relative flex h-full flex-col overflow-hidden rounded-card border bg-surface/70 p-5 transition-colors duration-200 ${
@@ -17,12 +21,7 @@ function TutorialCard({ module, completed, onToggle }) {
 
       <div className="flex items-start justify-between gap-3">
         <Badge variant={module.variant}>{module.categoryLabel}</Badge>
-        {completed && (
-          <span className="flex items-center gap-1 font-mono text-[10px] tracking-widest text-accent uppercase">
-            <CheckIcon className="h-3.5 w-3.5" strokeWidth="2.5" />
-            Completed
-          </span>
-        )}
+        <ProgressStatus status={status} />
       </div>
 
       <h3 id={`module-${module.id}-title`} className="mt-3 text-base font-semibold text-fg">
@@ -36,26 +35,17 @@ function TutorialCard({ module, completed, onToggle }) {
       </div>
 
       <div className="mt-auto pt-4">
-        <button
-          type="button"
-          onClick={() => onToggle(module.id)}
-          aria-pressed={completed}
-          className={`flex w-full items-center justify-center gap-2 rounded-control border px-3 py-2 text-sm font-medium transition duration-150 ease-snappy ${
-            completed
-              ? 'border-accent/50 bg-primary/15 text-fg hover:bg-primary/25'
-              : 'border-border bg-canvas/50 text-fg-muted hover:border-accent/50 hover:text-fg'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
-              completed ? 'border-accent bg-accent text-canvas' : 'border-fg-subtle'
-            }`}
+        {hasLesson && (
+          <Link
+            to={`/learning/${module.id}`}
+            className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-control bg-linear-to-r from-primary to-indigo px-3 py-2 text-sm font-semibold text-white transition duration-150 ease-snappy hover:shadow-glow"
           >
-            {completed && <CheckIcon className="h-3 w-3" strokeWidth="3" />}
-          </span>
-          Completed<span className="sr-only">: {module.title}</span>
-        </button>
+            Open lesson
+            <span className="sr-only">: {module.title}</span>
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
+        )}
+        <CompleteButton module={module} completed={completed} onToggle={onToggle} />
       </div>
     </article>
   )

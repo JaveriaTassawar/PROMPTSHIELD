@@ -6,7 +6,7 @@ Task 63. Three routes, because the one the plan names is unusable alone:
     GET  /api/scenarios/{slug}       one scenario's turns (Task 84)
     POST /api/simulate-attack        classify one turn, record the session
 
-FIVE DECISIONS:
+SIX DECISIONS:
 
 1. THE TURN IS CLASSIFIED BY THE REAL MODEL, NOT READ FROM is_attack.
 
@@ -43,6 +43,13 @@ FIVE DECISIONS:
 
    The catalogue is reference content -- there is nothing per-user about
    it. Sessions are filtered by the token, like history.
+
+6. A RUN IS COMPLETED ONLY AFTER EVERY TURN, IN ORDER.
+
+   Sending the last turn on its own used to complete a scenario nobody
+   had worked through. `turns_done` counts the turns scanned, a skipped
+   turn is 409, and a repeated one is answered but not scored again.
+   Opening a scenario records nothing.
 """
 
 from __future__ import annotations
@@ -59,6 +66,7 @@ from app.models.simulation import SimulationSession
 from app.models.user import User
 from app.schemas.simulation import (
     ScenarioDetail,
+    ScenarioListItem,
     ScenarioSummary,
     ScenarioTurnOut,
     SimulateRequest,
@@ -79,23 +87,49 @@ UNAVAILABLE_DETAIL = (
 )
 
 
-@router.get("/scenarios", response_model=list[ScenarioSummary])
+@router.get("/scenarios", response_model=list[ScenarioListItem])
 def list_scenarios(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[Scenario]:
-    """The scenario catalogue, for Task 83's picker.
+) -> list[ScenarioListItem]:
+    """The scenario catalogue, with the caller's own status for each.
 
     Retired scenarios are excluded. They are kept rather than deleted so
     the sessions that recorded someone running them stay intact.
     """
-    return list(
-        db.scalars(
-            select(Scenario)
-            .where(Scenario.is_active.is_(True))
-            .order_by(Scenario.code)
-        ).all()
+    scenarios = db.scalars(
+        select(Scenario).where(Scenario.is_active.is_(True)).order_by(Scenario.code)
     )
+    statuses = _statuses(db, user)
+    return [
+        ScenarioListItem(
+            **ScenarioSummary.model_validate(scenario).model_dump(),
+            status=statuses.get(scenario.scenario_id, "not_started"),
+        )
+        for scenario in scenarios
+    ]
+
+
+def _statuses(db: Session, user: User) -> dict[int, str]:
+    """This user's status per scenario; one they never ran is absent.
+
+    Once completed, a scenario stays completed while it is replayed. A run
+    whose first turn was never scanned (the model was offline) is not a
+    start.
+    """
+    statuses: dict[int, str] = {}
+    for scenario_id, outcome, turns_done in db.execute(
+        select(
+            SimulationSession.scenario_id,
+            SimulationSession.outcome,
+            SimulationSession.turns_done,
+        ).where(SimulationSession.user_id == user.user_id)
+    ):
+        if outcome == "completed":
+            statuses[scenario_id] = "completed"
+        elif outcome is None and turns_done != 0:
+            statuses.setdefault(scenario_id, "in_progress")
+    return statuses
 
 
 @router.get(
@@ -135,6 +169,7 @@ def get_scenario(
     responses={
         401: {"description": "Missing or invalid token"},
         404: {"description": "No such scenario, or no such turn in it"},
+        409: {"description": "An earlier turn has not been scanned yet"},
         503: {"description": UNAVAILABLE_DETAIL},
     },
 )
@@ -195,10 +230,22 @@ def simulate_attack(
     # mid-run. Reusing the open session would count the replayed turns a
     # second time, so the old run is closed as abandoned and a fresh one
     # starts. (Frontend Task 85 found this when wiring Restart.)
-    first_position = min(t.position for t in scenario.turns)
-    if session is not None and payload.turnPosition == first_position:
+    positions = sorted(t.position for t in scenario.turns)
+    number = positions.index(payload.turnPosition) + 1
+    if session is not None and number == 1:
         session.finish("abandoned")
         session = None
+
+    # See decision 6. A run opened before turns were counted has no count,
+    # so it is taken to be where the learner says it is.
+    done = 0 if session is None else session.turns_done
+    if done is None:
+        done = number - 1
+    if number > done + 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Scan the earlier turns of this scenario first.",
+        )
 
     if session is None:
         session = SimulationSession(
@@ -207,6 +254,7 @@ def simulate_attack(
             scenario_name=scenario.title,
             difficulty=scenario.difficulty,
             score=0,
+            turns_done=0,
         )
         db.add(session)
         db.flush()
@@ -226,19 +274,17 @@ def simulate_attack(
         ) from None
 
     agreed = result.label == expected_classification
-    if agreed:
-        session.score = (session.score or 0) + 1
+    if number > done:
+        session.turns_done = number
+        if agreed:
+            session.score = (session.score or 0) + 1
 
-    is_last = payload.turnPosition >= max(t.position for t in scenario.turns)
+    is_last = number == len(positions)
     if is_last:
-        total = len(scenario.turns)
         # "completed" means they reached the end, not that the model was
         # right every time -- the model's accuracy is its own business,
         # not a pass mark for the learner.
         session.finish("completed", score=session.score)
-        remaining = total
-    else:
-        remaining = max(t.position for t in scenario.turns) - payload.turnPosition
 
     db.commit()
 
@@ -255,7 +301,7 @@ def simulate_attack(
         agreed=agreed,
         annotation=turn.annotation,
         isLastTurn=is_last,
-        turnsRemaining=0 if is_last else remaining,
+        turnsRemaining=len(positions) - number,
         score=session.score or 0,
         source="api",
     )

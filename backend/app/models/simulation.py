@@ -122,6 +122,10 @@ class SimulationSession(Base):
     # not be scored.
     score: Mapped[int | None] = mapped_column(nullable=True)
 
+    # Turns scanned so far, in order. A run is completed only when this
+    # reaches the end of the script. Null on rows older than this column.
+    turns_done: Mapped[int | None] = mapped_column(nullable=True)
+
     user: Mapped["User"] = relationship(
         "User", back_populates="simulations"
     )

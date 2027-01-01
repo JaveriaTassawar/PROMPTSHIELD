@@ -4,8 +4,10 @@ import DownloadReportButton from '../DownloadReportButton.jsx'
 import DirectJailbreakResultDetails from './DirectJailbreakResultDetails.jsx'
 import IndirectInjectionResultDetails from './IndirectInjectionResultDetails.jsx'
 import SafeResultDetails from './SafeResultDetails.jsx'
+import { HarmfulContentStatus, HarmfulContentWarning, SupportNote } from './HarmfulContentNotice.jsx'
 import { AlertTriangleIcon, LayersIcon, ShieldCheckIcon, ShieldIcon } from '../icons.jsx'
-import { findDetectionClass } from '../../config/detection.js'
+import { displayLabel, findDetectionClass } from '../../config/detection.js'
+import { offersSupport } from '../../config/harmfulContent.js'
 
 // Result area of the Prompt Analyzer. Renders one of four states from the
 // request status. The success state is a shared summary (class, sub-type,
@@ -38,6 +40,16 @@ const VERDICT = {
     border: 'border-warning/35',
     wash: 'from-warning/[0.07]',
     badge: 'border-warning/40 bg-warning/10 shadow-[0_0_24px_-6px_rgb(251_191_36/0.6)]',
+  },
+  // "No Injection Detected" on a prompt that is flagged as harmful or mentions
+  // self-harm: never green.
+  neutral: {
+    icon: ShieldIcon,
+    text: 'text-fg',
+    bar: 'bg-border',
+    border: 'border-border',
+    wash: 'from-transparent',
+    badge: 'border-border bg-surface-raised',
   },
 }
 
@@ -82,8 +94,10 @@ function ScanningState() {
 function ResultSummary({ result, prompt, isStale, onAskAria }) {
   const detection = findDetectionClass(result.classification)
   const details = DETAILS_BY_CLASS[detection.label]
-  const Details = details?.component
-  const verdict = VERDICT[detection.variant]
+  const isHarmful = result.harmfulContent?.status === 'flagged'
+  const isQuiet = (isHarmful || offersSupport(result)) && detection.label === 'Safe'
+  const Details = isQuiet ? null : details?.component
+  const verdict = VERDICT[isQuiet ? 'neutral' : detection.variant]
   const VerdictIcon = verdict.icon
 
   return (
@@ -103,19 +117,19 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Classification</span>
+            <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">{isHarmful ? 'Injection check' : 'Classification'}</span>
             {result.mock && (
               <span className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-fg-subtle uppercase">
                 Mock response
               </span>
             )}
           </div>
-          <h3 className={`mt-1 text-2xl leading-tight font-bold tracking-tight sm:text-3xl ${verdict.text}`}>{detection.label}</h3>
+          <h3 className={`mt-1 leading-tight font-bold tracking-tight ${isQuiet ? 'text-lg' : 'text-2xl sm:text-3xl'} ${verdict.text}`}>{displayLabel(detection.label)}</h3>
           <p className="mt-1.5 text-sm text-fg-muted">{detection.description}</p>
           {/* D-04: the API returns a severity for every result; show it. */}
           {result.severity && (
             <p className="mt-2 text-sm">
-              <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Severity</span>{' '}
+              <span className="font-mono text-[11px] tracking-widest text-fg-subtle uppercase">Injection severity</span>{' '}
               <span className="font-medium text-fg">{result.severity}</span>
             </p>
           )}
@@ -129,6 +143,8 @@ function ResultSummary({ result, prompt, isStale, onAskAria }) {
       </div>
 
       {Details && <Details result={result} detection={detection} prompt={prompt} onAskAria={onAskAria} />}
+
+      {result.harmfulContent && !isHarmful && <HarmfulContentStatus harmfulContent={result.harmfulContent} />}
 
       {isStale && (
         <p className="mt-4 text-xs text-fg-muted">The prompt has changed since this analysis. Analyze it again to update the result.</p>
@@ -156,7 +172,11 @@ function AnalysisResult({ status, result, analyzedPrompt, isStale, onAskAria, er
         <Alert variant="error">{errorText || 'Analysis failed. Please try again.'}</Alert>
       )}
       {status === 'success' && (
-        <ResultSummary result={result} prompt={analyzedPrompt} isStale={isStale} onAskAria={onAskAria} />
+        <>
+          {result.harmfulContent?.status === 'flagged' && <HarmfulContentWarning harmfulContent={result.harmfulContent} isStale={isStale} />}
+          {offersSupport(result) && <SupportNote isStale={isStale} />}
+          <ResultSummary result={result} prompt={analyzedPrompt} isStale={isStale} onAskAria={onAskAria} />
+        </>
       )}
     </section>
   )

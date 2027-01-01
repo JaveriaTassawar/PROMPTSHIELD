@@ -6,7 +6,8 @@ import { findDetectionClass } from '../config/detection.js'
 // GET /api/tutorials; the signed-in user's progress from
 // GET /api/learning-progress, so it follows them to any browser (TC-14).
 //
-//   { status, modules, completedIds, xp, progressError, saveError, toggleComplete }
+//   { status, modules, statuses, completedCount, xp, progressError, saveError, toggleComplete }
+//   statuses: module id -> 'not_started' | 'in_progress' | 'completed'
 //   status: 'loading' | 'success' | 'error'   (the tutorials request)
 //
 // Toggling updates the screen at once and saves in the background; if the
@@ -29,7 +30,7 @@ function toModule(raw) {
 
 export function useLearningProgress() {
   const [state, setState] = useState({ status: 'loading', modules: [], xpPerModule: 0 })
-  const [completedIds, setCompletedIds] = useState([])
+  const [statuses, setStatuses] = useState({})
   const [progressError, setProgressError] = useState('')
   const [saveError, setSaveError] = useState('')
   const saving = useRef(new Set())
@@ -50,7 +51,7 @@ export function useLearningProgress() {
     fetchLearningProgress()
       .then((data) => {
         if (active) {
-          setCompletedIds((data.modules ?? []).filter((m) => m.status === 'completed').map((m) => m.module))
+          setStatuses(Object.fromEntries((data.modules ?? []).map((m) => [m.module, m.status])))
         }
       })
       .catch(() => {
@@ -66,29 +67,32 @@ export function useLearningProgress() {
     async (id) => {
       if (progressError || saving.current.has(id)) return
       saving.current.add(id)
-      const wasComplete = completedIds.includes(id)
-      const apply = (complete) =>
-        setCompletedIds((prev) => (complete ? [...new Set([...prev, id])] : prev.filter((item) => item !== id)))
+      const before = statuses[id] ?? 'not_started'
+      const after = before === 'completed' ? 'in_progress' : 'completed'
+      const apply = (status) => setStatuses((prev) => ({ ...prev, [id]: status }))
 
-      apply(!wasComplete)
+      apply(after)
       setSaveError('')
       try {
-        await saveModuleProgress(id, wasComplete ? 'in_progress' : 'completed')
+        await saveModuleProgress(id, after)
       } catch {
-        apply(wasComplete)
+        apply(before)
         setSaveError('That change couldn’t be saved. Please try again.')
       } finally {
         saving.current.delete(id)
       }
     },
-    [completedIds, progressError],
+    [statuses, progressError],
   )
+
+  const completedCount = Object.values(statuses).filter((status) => status === 'completed').length
 
   return {
     status: state.status,
     modules: state.modules,
-    completedIds,
-    xp: completedIds.length * state.xpPerModule,
+    statuses,
+    completedCount,
+    xp: completedCount * state.xpPerModule,
     progressError,
     saveError,
     toggleComplete,

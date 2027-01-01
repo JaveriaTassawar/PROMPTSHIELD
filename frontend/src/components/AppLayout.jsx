@@ -111,7 +111,9 @@ function AppLayout() {
           )}
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-            <PreviewStatus compact className="hidden shrink-0 sm:inline-flex" />
+            <div className="hidden shrink-0 sm:block">
+              <PreviewStatus compact />
+            </div>
           </div>
         </header>
 

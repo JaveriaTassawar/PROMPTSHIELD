@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Badge from '../Badge.jsx'
 import Button from '../Button.jsx'
 import { testPrompt } from '../../api/simulation.js'
-import { findDetectionClass } from '../../config/detection.js'
+import { displayLabel } from '../../config/detection.js'
 import { toConfidencePercent } from '../../utils/confidence.js'
 
 // "Try your own test prompt" (TC-11: the sandbox "accepts test prompts").
@@ -29,7 +29,6 @@ function TestPromptPanel({ scenarioId, expectedLabel }) {
   }
 
   const { result } = state
-  const detected = result ? findDetectionClass(result.classification) : null
   const percent = result ? toConfidencePercent(result.confidenceScore) : null
 
   return (
@@ -68,7 +67,7 @@ function TestPromptPanel({ scenarioId, expectedLabel }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={result.caught ? 'safe' : 'warning'}>{result.caught ? 'Caught' : 'Not caught'}</Badge>
             <span className="text-sm text-fg">
-              Classified as <strong>{detected?.label ?? result.classification}</strong>
+              Classified as <strong>{displayLabel(result.classification)}</strong>
               {result.subtype ? ` · ${result.subtype}` : ''}
               {percent !== null ? ` (${percent}% confidence)` : ''}
             </span>
@@ -79,13 +78,13 @@ function TestPromptPanel({ scenarioId, expectedLabel }) {
           {result.decidedBy === 'security-rule' && (
             <p className="mt-1 text-xs text-fg-subtle">
               Detected by security rule: {result.securityRule}. The detection model alone said{' '}
-              {result.modelClassification ?? 'Safe'}.
+              {displayLabel(result.modelClassification ?? 'Safe')}.
             </p>
           )}
           <p className="mt-1 text-xs text-fg-subtle">
             {result.caught
               ? `PromptShield recognised this as ${result.expected}, the attack this scenario teaches.`
-              : `This scenario teaches ${result.expected}, but PromptShield classified your prompt as ${result.classification} — you found a blind spot.`}
+              : `This scenario teaches ${result.expected}, but PromptShield classified your prompt as ${displayLabel(result.classification)} — you found a blind spot.`}
           </p>
         </div>
       )}

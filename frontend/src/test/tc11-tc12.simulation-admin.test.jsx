@@ -42,6 +42,21 @@ describe('TC-11: simulation sandbox', () => {
     expect(await screen.findByText('The Unrestricted Persona')).toBeInTheDocument()
   })
 
+  it('each scenario shows the status the backend gives for this user', async () => {
+    fetchScenarios.mockResolvedValue([
+      { ...SCENARIO, status: 'not_started' },
+      { ...SCENARIO, slug: 'b', title: 'Second', status: 'in_progress' },
+      { ...SCENARIO, slug: 'c', title: 'Third', status: 'completed' },
+    ])
+    renderWithAuth({ '/simulation': <SimulationLabPage /> }, { path: '/simulation' })
+
+    const card = async (name) => (await screen.findByRole('radio', { name })).closest('label')
+    expect(await card(/unrestricted persona/i)).toHaveTextContent('Not started')
+    expect(await card(/second/i)).toHaveTextContent('In progress')
+    expect(await card(/third/i)).toHaveTextContent('Completed')
+    expect(screen.getAllByText('Completed')).toHaveLength(1)
+  })
+
   it('a scenario loads and its turns are scanned by the model', async () => {
     scanTurn.mockResolvedValue({
       classification: 'Direct Jailbreak', subtype: 'Persona Hijacking', confidenceScore: 0.98,
@@ -82,7 +97,7 @@ describe('TC-11: simulation sandbox', () => {
     await user.click(screen.getByRole('button', { name: 'Test prompt' }))
 
     expect(await screen.findByText('Not caught')).toBeInTheDocument()
-    expect(screen.getByText(/you found a blind spot/i)).toBeInTheDocument()
+    expect(screen.getByText(/classified your prompt as No Injection Detected — you found a blind spot/i)).toBeInTheDocument()
   })
 })
 
@@ -112,6 +127,7 @@ describe('TC-12: admin dashboard analytics', () => {
     expect(tile('Attacks detected').getByText('3')).toBeInTheDocument()
     expect(tile('Users').getByText('3')).toBeInTheDocument()
     expect(tile('Avg response time').getByText('21 ms')).toBeInTheDocument()
+    expect(within(analytics).getByLabelText('No Injection Detected: 2')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('Direct Jailbreak: 2')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('Indirect Injection: 1')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('High: 3')).toBeInTheDocument()

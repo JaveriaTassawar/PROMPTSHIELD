@@ -7,6 +7,8 @@ without reshaping the pages.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.analysis import MAX_PROMPT_CHARS, SecurityRuleFields
@@ -29,6 +31,12 @@ class ScenarioSummary(BaseModel):
     objective: str
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ScenarioListItem(ScenarioSummary):
+    """A catalogue entry with the caller's own progress through it."""
+
+    status: Literal["not_started", "in_progress", "completed"] = "not_started"
 
 
 class ScenarioTurnOut(BaseModel):

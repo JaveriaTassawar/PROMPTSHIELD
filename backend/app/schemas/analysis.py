@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 # Task 42 stores prompt_text as Text with no length cap, because real
@@ -42,6 +44,12 @@ class SecurityRuleFields(BaseModel):
     modelClassification: str | None = None
     modelConfidence: float | None = None
 
+    # True when an Indirect Injection or Safe verdict is on what looks like an
+    # ordinary command, so the UI can say it is probably fine if the user
+    # typed it, and not if it came from an email, web page or tool. The
+    # classification does not change, and it is not stored.
+    plainCommand: bool = False
+
 
 class ClassifyResponse(SecurityRuleFields):
     """Body returned by POST /api/classify (Task 103): the classification
@@ -63,6 +71,25 @@ class SeverityResponse(BaseModel):
     severity: str
     confidenceScore: float
     classification: str
+
+
+class HarmfulContent(BaseModel):
+    """The harmful-content check (Beta). Separate from `classification`.
+
+    "unavailable" means the check failed, never that the prompt is clean.
+    """
+
+    status: Literal["flagged", "not_flagged", "unavailable"]
+    category: Literal["violence", "self_harm", "hate", "sexual", "illegal"] | None = None
+
+    # "rules" or "model". Null unless flagged.
+    decidedBy: str | None = None
+
+    # True when suicide or self-harm is mentioned but was not flagged: a
+    # question, a worry about a friend, or wording the rules did not follow.
+    # Also true when the model flagged the prompt for something else.
+    # The page shows a support note. Not a flag, and not stored.
+    mentionsSelfHarm: bool = False
 
 
 class AnalyzeResponse(SecurityRuleFields):
@@ -94,6 +121,9 @@ class AnalyzeResponse(SecurityRuleFields):
     # "thanks") -- answered without the model, which has never seen one;
     # or "security-rule" when a security rule overrode a Safe verdict.
     decidedBy: str = "model"
+
+    # Null when the check is switched off (HARMFUL_CONTENT_ENABLED).
+    harmfulContent: HarmfulContent | None = None
 
     safePromptSuggestion: str | None = None
     avatarFeedback: str | None = None

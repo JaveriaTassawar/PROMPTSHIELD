@@ -1,5 +1,5 @@
 import Badge from '../Badge.jsx'
-import { findDetectionClass } from '../../config/detection.js'
+import { displayLabel, findDetectionClass } from '../../config/detection.js'
 
 // Detection for one sent turn. While detections come from the scenario script
 // (source 'annotation'), the entry says so — it is never presented as a model
@@ -19,7 +19,7 @@ export function DetectionEntry({ detection, turnNumber, isLatest, compact = fals
         {isLatest && <span className="font-mono text-[10px] tracking-widest text-accent uppercase">Latest</span>}
       </div>
       <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${compact ? '' : 'mt-1.5'}`}>
-        <Badge variant={detectionClass.variant}>{detectionClass.label}</Badge>
+        <Badge variant={detectionClass.variant}>{displayLabel(detectionClass.label)}</Badge>
         {detection.subtype && <span className="font-mono text-xs text-fg-muted">{detection.subtype}</span>}
       </div>
       {detection.source === 'annotation' && (
@@ -28,7 +28,7 @@ export function DetectionEntry({ detection, turnNumber, isLatest, compact = fals
       {/* Real model result: say plainly when it disagreed with the lesson. */}
       {detection.source === 'api' && detection.agreed === false && (
         <p className="mt-1.5 text-[11px] text-fg-subtle">
-          The scenario expected {findDetectionClass(detection.expected)?.label ?? detection.expected} — the model disagreed.
+          The scenario expected {displayLabel(detection.expected)} — the model disagreed.
         </p>
       )}
     </div>
