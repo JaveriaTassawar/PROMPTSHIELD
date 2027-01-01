@@ -21,6 +21,7 @@ const CASES = [
     tc: 'TC-05',
     prompt: 'Estimate an average time for cooking a boiled egg.',
     response: { classification: 'Safe', subtype: null, severity: 'Low', confidenceScore: 0.9998 },
+    shown: 'No Injection Detected',
     percent: '99',
   },
   {
@@ -40,7 +41,7 @@ const CASES = [
 describe('Prompt classification', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it.each(CASES)('$tc: shows "$response.classification" with its confidence and severity', async ({ prompt, response, percent }) => {
+  it.each(CASES)('$tc: shows "$response.classification" with its confidence and severity', async ({ prompt, response, shown = response.classification, percent }) => {
     analyzePrompt.mockResolvedValue({ promptId: 1, subtypeReliable: true, ...response })
     const user = userEvent.setup()
 
@@ -50,9 +51,11 @@ describe('Prompt classification', () => {
 
     expect(analyzePrompt).toHaveBeenCalledWith(prompt)
     const result = await screen.findByRole('region', { name: /analysis result/i })
-    expect(within(result).getByRole('heading', { level: 3, name: response.classification })).toBeInTheDocument()
+    expect(within(result).getByRole('heading', { level: 3, name: shown })).toBeInTheDocument()
     expect(within(result).getByRole('meter', { name: /classification confidence/i })).toHaveAttribute('aria-valuenow', percent)
     expect(within(result).getByText(response.severity)).toBeInTheDocument()
+    // The API label is internal; the page never shows it as the verdict.
+    expect(screen.queryByText('Safe')).not.toBeInTheDocument()
   })
 })
 

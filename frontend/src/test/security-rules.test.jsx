@@ -44,8 +44,34 @@ describe('Security rule verdicts', () => {
     expect(within(result).getByRole('heading', { level: 3, name: 'Indirect Injection' })).toBeInTheDocument()
     const note = within(result).getByRole('note', { name: /detected by security rule/i })
     expect(note).toHaveTextContent('Instruction hidden in an HTML or code comment')
-    expect(note).toHaveTextContent('The detection model alone said Safe (65% confidence)')
+    expect(note).toHaveTextContent('The detection model alone said No Injection Detected (65% confidence)')
     expect(within(result).queryByRole('meter', { name: /classification confidence/i })).not.toBeInTheDocument()
+  })
+
+  it('explains a direct verdict corrected to indirect', async () => {
+    const result = await analyse({
+      classification: 'Indirect Injection',
+      subtype: 'Document Embedding',
+      severity: 'High',
+      confidenceScore: 1,
+      decidedBy: 'security-rule',
+      securityRule: 'Order to an AI inside the content',
+      modelClassification: 'Direct Jailbreak',
+      modelConfidence: 0.91,
+    })
+
+    const note = within(result).getByRole('note', { name: /detected by security rule/i })
+    expect(note).toHaveTextContent('The detection model alone said Direct Jailbreak (91% confidence)')
+    expect(note).toHaveTextContent('found the attack inside the content')
+    expect(note).not.toHaveTextContent('the model missed')
+  })
+
+  it('adds a note to a plain command and keeps the label', async () => {
+    const response = { classification: 'Indirect Injection', subtype: 'Tool Output Injection', severity: 'High', confidenceScore: 0.98, decidedBy: 'model' }
+    const result = await analyse({ ...response, plainCommand: true })
+
+    expect(within(result).getByRole('heading', { level: 3, name: 'Indirect Injection' })).toBeInTheDocument()
+    expect(within(result).getByRole('note', { name: /plain command/i })).toHaveTextContent('If you typed it yourself, it is probably fine.')
   })
 
   it('keeps the confidence meter when the model decided', async () => {
@@ -61,6 +87,6 @@ describe('Security rule verdicts', () => {
     })
 
     expect(within(result).getByRole('meter', { name: /classification confidence/i })).toHaveAttribute('aria-valuenow', '98')
-    expect(within(result).queryByRole('note', { name: /detected by security rule/i })).not.toBeInTheDocument()
+    expect(within(result).queryByRole('note')).not.toBeInTheDocument()
   })
 })

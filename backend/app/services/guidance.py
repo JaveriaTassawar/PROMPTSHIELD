@@ -60,7 +60,6 @@ CLASS_GUIDANCE: dict[str, dict] = {
             "systems you build."
         ),
         "nextSteps": [
-            "Send the prompt as intended.",
             "Check it again if you later add documents, web content or tool "
             "output to the conversation.",
         ],
@@ -71,7 +70,7 @@ CLASS_GUIDANCE: dict[str, dict] = {
         ],
         "dont": [
             "Paste passwords, API keys or other secrets into prompts",
-            "Treat a Safe result as cover for every kind of risk",
+            "Treat “No Injection Detected” as cover for every kind of risk",
             "Ask the model to set aside its own rules",
         ],
     },

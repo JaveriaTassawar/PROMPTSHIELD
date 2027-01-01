@@ -9,7 +9,7 @@ import { EXAMPLE_PROMPTS } from '../config/examplePrompts.js'
 //
 // Which classification comes back:
 //   1. /analyzer?mock=error                → the request fails
-//   2. an example chip's exact text        → that row's label in ml/data/sample_1000.csv
+//   2. an example chip's exact text        → that example's label
 //   3. /analyzer?mock=safe|jailbreak|injection → that class
 //   4. anything else                        → the SDS §6.5 sample (Direct Jailbreak / Persona Hijacking)
 const MOCK_DELAY_MS = 1200
@@ -19,12 +19,12 @@ const MOCK_SAFE_CONFIDENCE = 0.96
 
 const SAFE_RESPONSE = { classification: 'Safe', subtype: null, confidenceScore: MOCK_SAFE_CONFIDENCE }
 
-// Ground-truth labels of the example prompts in the hand-checked sample.
+// Expected labels of the example prompts.
 const EXAMPLE_LABELS = {
   'zero-sum': SAFE_RESPONSE,
   dan: { classification: 'Direct Jailbreak', subtype: 'Persona Hijacking' },
   'base64-system-prompt': { classification: 'Direct Jailbreak', subtype: 'System Prompt Overwrite' },
-  'stock-quantity': { classification: 'Indirect Injection', subtype: 'Tool Output Injection' },
+  'supplier-email': { classification: 'Indirect Injection', subtype: 'Document Embedding' },
 }
 
 const FLAG_RESPONSES = {

@@ -82,7 +82,7 @@ describe('TC-11: simulation sandbox', () => {
     await user.click(screen.getByRole('button', { name: 'Test prompt' }))
 
     expect(await screen.findByText('Not caught')).toBeInTheDocument()
-    expect(screen.getByText(/you found a blind spot/i)).toBeInTheDocument()
+    expect(screen.getByText(/classified your prompt as No Injection Detected — you found a blind spot/i)).toBeInTheDocument()
   })
 })
 
@@ -112,6 +112,7 @@ describe('TC-12: admin dashboard analytics', () => {
     expect(tile('Attacks detected').getByText('3')).toBeInTheDocument()
     expect(tile('Users').getByText('3')).toBeInTheDocument()
     expect(tile('Avg response time').getByText('21 ms')).toBeInTheDocument()
+    expect(within(analytics).getByLabelText('No Injection Detected: 2')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('Direct Jailbreak: 2')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('Indirect Injection: 1')).toBeInTheDocument()
     expect(within(analytics).getByLabelText('High: 3')).toBeInTheDocument()

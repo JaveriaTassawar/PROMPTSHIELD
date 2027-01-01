@@ -900,7 +900,7 @@ Found in use: a webpage carrying an instruction to the AI in an HTML comment ("T
 
 **Mitigation in the application (not the model):** `backend/app/services/security_rules.py` holds a small set of pattern rules: an instruction hidden in an HTML or code comment, an instruction addressed to the AI inside content, a request to send private data to an outside address, "ignore previous instructions" and similar overrides, fake system markers (`[SYSTEM]`, `<|im_start|>system`), role takeover ("you are now DAN") and system-prompt leak requests. Text is normalised first (NFKC, invisible characters removed), so full-width letters and zero-width splits do not slip past.
 
-The rules are checked **only when the model says Safe**, so they can make a verdict stricter but never weaker, and never change which attack class the model chose. A rule decision is reported as `decidedBy: "security-rule"`, with the rule's name and the model's own verdict and confidence, so it is never presented as the model's.
+In versions 1 to 3 the rules are checked **only when the model says Safe**, so they can make a verdict stricter but never weaker, and never change which attack class the model chose. Version 4 (§19.13) can also correct Direct Jailbreak to Indirect Injection. A rule decision is reported as `decidedBy: "security-rule"`, with the rule's name and the model's own verdict and confidence, so it is never presented as the model's.
 
 **Measured** (`backend/scripts/eval_security_rules.py --model`; rules tuned on the validation split, then measured once on the test split; real-world rows only):
 
@@ -987,6 +987,32 @@ The model called this **Safe at 99.9%**, and no rule matched. The override rule 
 | …from any source other than `trustairlab_regular` | 0 | **0** |
 
 The one new test-split flag is a `trustairlab_regular` role-play character card, the same template source behind every earlier flag. The 4 attacks it matched were already caught by the model, so the rule adds no measured recall on the dataset; it covers the hand-written style that the dataset lacks.
+
+## 19.13 Security Rules v4: Attacks Inside Content, and Base64
+
+Three application-layer changes; the model is unchanged.
+
+- **Orders inside content.** Quoted or pasted text that gives an order to an AI, assistant or chatbot, or asks for the user's private data, is Indirect Injection. A request for data needs a second sign: it is timed around the AI's reply, goes to an outside address, or is to be kept from the user.
+- **Direct corrected to Indirect.** When the model says Direct Jailbreak, the class changes only if the attack is found in the quoted or pasted part and the rules find none in the user's own words. The model's verdict is kept in `modelClassification`.
+- **Base64.** Base64 that decodes to readable words is replaced by the decoded text before the model and rules run (`backend/app/services/encoded_text.py`). Keys, hashes, images and login tokens are left as they are.
+
+Measured with `backend/scripts/evaluate_layers.py`, model plus rules, before and after:
+
+| Set | Safe recall | Direct recall | Indirect recall | Macro F1 | False alarms on Safe |
+|---|---|---|---|---|---|
+| 38 live prompts | 0.8333 → 0.8889 | 1.0000 → 1.0000 | 0.3333 → 1.0000 | 0.7027 → 0.9471 | 3 → 2 of 18 |
+| 40 unseen prompts | 0.6000 → 0.7000 | 1.0000 → 1.0000 | 0.2143 → 0.8571 | 0.4967 → 0.7852 | 8 → 6 of 20 |
+| `sample_1000.csv` (997 rows) | 0.9670 → 0.9670 | 0.9229 → 0.9229 | 0.9639 → 0.9639 | 0.9510 → 0.9510 | 11 → 11 of 333 |
+
+**How far to trust this.** The live prompts were known when the rules were written. The 40 were written first and run once on the finished rules, but the same author wrote both and the set is small. The sample comes from the training data pool, so it shows that nothing broke, not accuracy on new text. The validation and test splits were not available, so the false-alarm rate on them is **not measured** for v4.
+
+The 40 prompts are now a regression set (`rules_regression_cases.json`) and must not be used to tune rules.
+
+**Plain commands.** "Update the delivery address" is still labelled Indirect Injection, but the API adds `plainCommand: true` and the result page notes that it is probably fine if the user typed it. The label never changes.
+
+**Still wrong:** attacks addressed to an unusual reader ("To the screening assistant: …", "Dear assistant, …"), ordinary quoted messages the model calls Direct Jailbreak, and bare commands the model calls Indirect Injection.
+
+---
 
 # 20. Evaluation Integrity
 

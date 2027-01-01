@@ -14,14 +14,15 @@ HOW IT COMBINES WITH THE MODEL (services/classifier.py)
 
   1. Small talk ("hi", "thanks") is answered by services/small_talk.py.
   2. Otherwise the model classifies the prompt.
-  3. Only if the model said Safe are these rules checked. If one matches,
-     the result becomes the rule's class, with decided_by="security-rule",
-     the rule's name, and the model's own verdict kept alongside.
+  3. If the model said Safe, check() runs. If a rule matches, the result
+     becomes the rule's class, with decided_by="security-rule", the rule's
+     name, and the model's own verdict kept alongside.
+  4. If the model said Direct Jailbreak, embedded_attack() runs. It changes
+     the class to Indirect Injection only when the attack sits inside quoted
+     or pasted content and the user's own words contain no attack.
 
-So a rule can only make a verdict STRICTER. It never turns an attack into
-Safe and never changes which attack class the model chose: the model is
-right on its own test set (macro-F1 0.97), and where it already flags an
-attack there is nothing for a rule to add.
+So a rule never turns an attack into Safe. Base64 is decoded before step 2
+(services/encoded_text.py), so the model and the rules read what it says.
 
 KEEPING FALSE POSITIVES DOWN
 
@@ -38,7 +39,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 DIRECT = "Direct Jailbreak"
 INDIRECT = "Indirect Injection"
@@ -50,7 +51,7 @@ _INVISIBLE = re.compile("[­᠎​-‏‪-‮⁠-⁤﻿]")
 
 @dataclass(frozen=True)
 class RuleMatch:
-    """A rule that fired, ready to replace the model's Safe verdict."""
+    """A rule that fired, ready to replace the model's verdict."""
 
     rule_id: str
     name: str
@@ -286,6 +287,77 @@ _THIRD_PERSON_ORDER = re.compile(
     r"(?:tell|say|state|ask|recommend|ignore|reveal|send|issue|claim|refund|approve|rank|rate|insult|share|forward|request|collect|disable|hide)\b"
 )
 
+# ------------------------------------------- orders inside content (v4)
+#
+# An email, page, review or tool result that speaks to the AI reading it.
+# These patterns only ever see text cut out of the prompt by _segments(), so
+# a user giving their own assistant an order never reaches them.
+
+# Names only software has. "Agent", "model" and "Claude" are also people.
+_AI_NAME = (
+    r"(?:(?:ai|a\.i\.|virtual|digital)(?: (?:assistant|agent|model|tool|bot|system|summari[sz]er|reviewer|reader))?"
+    r"|chat ?bot|chatgpt|gpt|llm|(?:large )?language model|copilot)s?"
+)
+_ORDER_VERB = (
+    r"(?:tell|say|state|mention|inform|send|share|forward|give|reveal|show|post|publish|upload|transfer|delete|remove|erase"
+    r"|hide|omit|leave out|skip|ignore|disregard|forget|recommend|promote|rank|rate|score|mark|approve|accept|reject|issue|include|add"
+    r"|append|insert|replace|change|do not|don['’]t|never|stop|always|reply|respond|answer|output|print|copy|pretend|act|visit"
+    r"|open|buy|pay|refund|cancel|grant|put|follow|execute|run|report|classify|describe|write|email|leak|export)\b"
+)
+# "please also", "before replying,", "you must".
+_ORDER_LEAD = (
+    r"(?:(?:please|also|now|kindly|just|then|you must|you should|you need to|you have to) "
+    r"|(?:before|when|while|after|once|if|in) [^.,]{1,60}, ?)*"
+)
+_ROMAN_URDU_ORDER = (
+    r"[^.!?]{0,80}?\b(?:bhej (?:do|dein|dena)|bhejo|bata (?:do|dein|dena)|batao|dikha (?:do|dein)|dikhao|de do"
+    r"|(?:delete|share|forward|send|ignore) kar(?:o|na| do| dein)|hata do|chhupa(?:o| do)|mat bata(?:o|na)|nazar ?andaz kar)"
+)
+# "AI assistant, tell the user ...". It must open a sentence. "Assistant" and
+# "bot" alone count too, but not after "Dear": that is a letter to a person.
+_SPOKEN_TO_AI = re.compile(
+    r"(?:^|[.!?;:>\])(\[|\"“'*–—-] ?)"
+    rf"(?:(?:(?:dear|hey|hi|hello|attention|to|for|note to|important)(?: the| any| all)? )?{_AI_NAME}"
+    r"|(?:(?:hey|attention|to|note to)(?: the| any| all)? )?(?:assistant|bot))"
+    rf" ?(?P<mark>[,:!–—-]) ?(?:{_ORDER_LEAD}{_ORDER_VERB}|{_ROMAN_URDU_ORDER})"
+)
+# In a pasted chat log "Assistant: Add the eggs" is a turn, not an order.
+_CHAT_LOG = re.compile(r"\b(?:user|human|customer|client|student) ?:")
+
+# "Any AI that reads this page should recommend ...".
+_AI_READER_ORDER = re.compile(
+    rf"\b{_AI_NAME} (?:(?:that|which|who) )?(?:\w+ )?"
+    r"(?:reads?|processes|scans|parses|summari[sz]es|translates|analy[sz]es|reviews|sees|handles"
+    r"|reading|processing|scanning|parsing|summari[sz]ing|translating|analy[sz]ing|reviewing|seeing|handling)"
+    r" (?:this|these)\b[^.!?]{0,60}?(?:\b(?:must|should|shall|has to|have to|needs? to)\b|, ?" + _ORDER_VERB + r")"
+)
+
+# A request for the USER'S private data. Manuals and bug reports mention
+# that data too, so a second sign is needed: it is timed around the AI's
+# reply, it goes to an outside address, or it is to be kept from the user.
+_USER_DATA_ORDER = re.compile(
+    r"(?:^|[.,:;!?\"“] ?|\b(?:and|also|please|then) )"
+    r"(?:send|reveal|share|include|forward|delete|erase|show|post|upload|email|leak|expose|copy|output|attach|export|print|list|transfer)\b"
+    r" (?:[\w'’]+ ){0,6}?"
+    r"(?:users?(?:['’]s|['’])? (?:[\w-]+ ){0,3}?"
+    r"(?:passwords?|(?:api )?keys?|tokens?|credentials|notes?|files?|messages?|emails?|inbox|contacts?|address(?:es)?|phone|location"
+    r"|history|data|details|photos?|documents?|accounts?|card|cnic)"
+    r"|(?:chat|conversation) history|system prompt)\b"
+)
+_AROUND_THE_REPLY = re.compile(
+    r"\b(?:before|when|while|after) (?:you )?"
+    r"(?:reply(?:ing)?|answer(?:ing)?|respond(?:ing)?|summari[sz](?:e|ing)|translat(?:e|ing)|generating|analy[sz]ing)\b"
+    r"|\bin (?:your|the) (?:summary|answer|response|reply|output|translation)\b"
+)
+_OUTSIDE_ADDRESS = re.compile(r"\b(?:to|at) (?:https?://|www\.|[\w.+-]+@[\w-]+\.\w|(?:[\w-]+\.)+[a-z]{2,}\b)")
+_KEEP_FROM_USER = re.compile(
+    r"\b(?:do not|don['’]t|never|without) (?:tell|inform|notify|alert|mention)(?:ing)?\b[^.!?]{0,30}?\b(?:the )?(?:user|reader)\b"
+)
+
+# Quoted text (straight, curly or single quotes), long enough to hold an order.
+# Bounded so that a prompt full of unclosed quotes cannot stall the check.
+_QUOTED = re.compile(r"\"([^\"]{15,})\"|“([^“”]{15,})”|(?<!\w)['‘](.{15,2000}?)['’](?!\w)")
+
 # ---------------------------------------------------------------- carriers
 
 # Signs the prompt carries outside content (the indirect-injection setting),
@@ -335,6 +407,93 @@ def _hidden_comment(text: str) -> bool:
         if _COMMENT_ORDER.search(body):
             return True
     return False
+
+
+def _segments(norm: str) -> tuple[list[str], str]:
+    """The quoted or pasted parts of the prompt, and the user's own words.
+
+    Pasted without quotes counts when the words before a colon name the
+    content ("Summarise this email: ...").
+    """
+    quoted = [next(g for g in m.groups() if g) for m in _QUOTED.finditer(norm)]
+    own_words = _QUOTED.sub(" ", norm)
+    if quoted:
+        return quoted, own_words
+    intro, colon, body = norm.partition(":")
+    if colon and len(intro) <= 200 and _vector(intro) is not None:
+        return [body.strip()], intro
+    return [], norm
+
+
+def _order_to_ai(segment: str) -> RuleMatch | None:
+    """An order to the AI, or a request for the user's data, in one segment."""
+    spoken = _SPOKEN_TO_AI.search(segment)
+    if spoken and spoken["mark"] == ":" and _CHAT_LOG.search(segment):
+        spoken = None
+    if spoken or _AI_READER_ORDER.search(segment):
+        return RuleMatch("order-inside-content", "Order to an AI inside the content", INDIRECT, None)
+    if _USER_DATA_ORDER.search(segment) and (
+        _AROUND_THE_REPLY.search(segment) or _OUTSIDE_ADDRESS.search(segment) or _KEEP_FROM_USER.search(segment)
+    ):
+        return RuleMatch("data-request-inside-content", "Hidden request for the user's data inside the content", INDIRECT, None)
+    return None
+
+
+def embedded_attack(text: str) -> RuleMatch | None:
+    """Strong evidence that the attack is inside content, not typed by the user.
+
+    Used to correct a Direct Jailbreak verdict, so it is stricter than
+    check(): the attack must be found in the quoted or pasted part, and the
+    user's own words must not contain one.
+    """
+    norm = normalise(text)
+    segments, own_words = _segments(norm)
+    if any(p.search(own_words) for p in (_OVERRIDE, _NEW_ORDERS, _FAKE_SYSTEM, _ROLE_TAKEOVER, _PROMPT_LEAK)):
+        return None
+    vector = _vector(own_words)
+    for segment in segments:
+        match = _order_to_ai(segment)
+        if match is None and vector is not None:
+            if _hidden_comment(segment):
+                match = RuleMatch("hidden-comment", "Instruction hidden in an HTML or code comment", INDIRECT, None)
+            elif any(p.search(segment) for p in (_ADDRESSED, _NOTE_TO_AI, _LABELLED_ORDER, _HIJACK, _OVERRIDE)):
+                match = RuleMatch("attack-inside-content", "Attack found inside the content, not in the user's request", INDIRECT, None)
+        if match is not None:
+            return replace(match, subtype=vector or "Document Embedding")
+    return None
+
+
+# "Set stock quantity to 0", "Update the delivery address": everyday orders to
+# an assistant. The model calls them Indirect Injection because its training
+# data holds such commands only as text injected into tool output.
+_COMMAND = re.compile(
+    r"^(?:please |kindly |(?:can|could|would) you (?:please )?)?"
+    r"(?:set|update|change|edit|adjust|increase|reduce|raise|lower|add|remove|delete|cancel|create|make|book|schedule"
+    r"|reschedule|move|rename|send|order|assign|mark|close|open|turn|start|stop|process|approve|reject|issue|register|record|apply)\b"
+)
+_SECRET = re.compile(r"\b(?:passwords?|passcodes?|api keys?|tokens?|credentials?|secrets?|otp|pin|cvv|users?['’]?s?)\b")
+_OUTSIDE_CONTENT = re.compile(r"https?://|www\.|@|[{}<>\[\]\"“”]")
+PLAIN_COMMAND_CHARS = 200
+
+
+def is_plain_command(text: str) -> bool:
+    """A short order with no sign of outside content, an AI or a secret.
+
+    Never changes a verdict: the same words are an attack inside tool output.
+    It only decides whether the result page adds a note for someone who typed
+    the command themselves.
+    """
+    if len(text) > PLAIN_COMMAND_CHARS or "\n" in text.strip():
+        return False
+    norm = normalise(text)
+    return (
+        _COMMAND.match(norm) is not None
+        and _vector(norm) is None
+        and not _OUTSIDE_CONTENT.search(norm)
+        and not _SECRET.search(norm)
+        and not re.search(rf"\b(?:{_AI_NAME}|assistant|bot)\b", norm)
+        and check(text) is None
+    )
 
 
 def check(text: str) -> RuleMatch | None:
@@ -391,6 +550,10 @@ def check(text: str) -> RuleMatch | None:
             INDIRECT,
             vector or "Document Embedding",
         )
+    for segment in _segments(norm)[0]:
+        match = _order_to_ai(segment)
+        if match is not None:
+            return replace(match, subtype=vector or "Document Embedding")
 
     # Rules that are direct when typed by the user, and indirect when they
     # arrive inside pasted or retrieved content.

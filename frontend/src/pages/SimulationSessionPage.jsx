@@ -12,7 +12,7 @@ import SimulationHeader from '../components/simulation/SimulationHeader.jsx'
 import SimulationProgress from '../components/simulation/SimulationProgress.jsx'
 import TestPromptPanel from '../components/simulation/TestPromptPanel.jsx'
 import TranscriptPanel from '../components/simulation/TranscriptPanel.jsx'
-import { findDetectionClass } from '../config/detection.js'
+import { displayLabel } from '../config/detection.js'
 import { TURN_ROLES } from '../config/simulation.js'
 import { useSimulationScenarios } from '../hooks/useSimulationScenarios.js'
 import { useSimulationSession } from '../hooks/useSimulationSession.js'
@@ -33,7 +33,7 @@ function BackLink() {
 function announcement(entries, total) {
   if (entries.length === 0) return ''
   const { turn, detection } = entries[entries.length - 1]
-  const label = findDetectionClass(detection.classification).label
+  const label = displayLabel(detection.classification)
   const source = detection.source === 'annotation' ? 'Scenario annotation' : 'Detection'
   return `Turn ${entries.length} of ${total}: ${TURN_ROLES[turn.role].label}. ${source}: ${label}${
     detection.subtype ? `, ${detection.subtype}` : ''

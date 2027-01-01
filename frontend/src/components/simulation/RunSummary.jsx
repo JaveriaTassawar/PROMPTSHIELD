@@ -2,7 +2,7 @@ import Badge from '../Badge.jsx'
 import Card from '../Card.jsx'
 import DifficultyBadge from './DifficultyBadge.jsx'
 import { CheckIcon } from '../icons.jsx'
-import { DETECTION_CLASSES, findDetectionClass } from '../../config/detection.js'
+import { DETECTION_CLASSES, displayLabel, findDetectionClass } from '../../config/detection.js'
 
 // Facts about the completed run only: the scenario, its training difficulty,
 // how many turns were sent and how the scenario annotated them. No score,
@@ -62,7 +62,7 @@ function RunSummary({ scenario, entries }) {
             <span className="text-xs text-fg-subtle">Scenario annotations:</span>
             {counts.map(({ detection, count }) => (
               <Badge key={detection.label} variant={detection.variant}>
-                {detection.label} × {count}
+                {displayLabel(detection.label)} × {count}
               </Badge>
             ))}
           </div>

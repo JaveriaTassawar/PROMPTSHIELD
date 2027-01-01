@@ -100,6 +100,12 @@ class Settings:
             "PROMPTSHIELD_SUBTYPE_MODEL_PATH", ""
         )
 
+        # The harmful-content check (Beta). Off unless switched on, so a
+        # deployment never gets it by accident; local .env files set it.
+        self.harmful_content_enabled = os.getenv(
+            "HARMFUL_CONTENT_ENABLED", "false"
+        ).strip().lower() in ("1", "true", "yes", "on")
+
         # Frontend dev server origins for CORS (Task 38 wires these in).
         raw_origins = os.getenv(
             "CORS_ORIGINS", "http://localhost:5173,http://localhost:3000"

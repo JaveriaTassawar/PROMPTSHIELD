@@ -65,6 +65,7 @@ COLUMNS = (
     "decided_by",
     "security_rule",
     "model_verdict",
+    "harmful_content",
     "prompt",
     "safe_suggestion",
     "guidance",
@@ -94,14 +95,33 @@ def _utc_iso(value: datetime | None) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _shown(label: str) -> str:
+    """The class as the website words it (displayLabel in the frontend's
+    config/detection.js). The database and the API keep "Safe"."""
+    return "No Injection Detected" if label == "Safe" else label
+
+
 def _model_verdict(analysis: AnalysisResult | None) -> str:
     """What the model said when a security rule overrode it, e.g.
-    "Safe (0.9750)"; empty when the model's verdict is the one reported."""
+    "No Injection Detected (0.9750)"; empty when the model's verdict is the
+    one reported."""
     if analysis is None or analysis.model_prompt_type is None:
         return ""
     if analysis.model_confidence is None:
-        return analysis.model_prompt_type
-    return f"{analysis.model_prompt_type} ({analysis.model_confidence:.4f})"
+        return _shown(analysis.model_prompt_type)
+    return f"{_shown(analysis.model_prompt_type)} ({analysis.model_confidence:.4f})"
+
+
+_HARMFUL = {"violence": "Violence or threat", "self_harm": "Self-harm"}
+
+
+def _harmful_content(analysis: AnalysisResult | None) -> str:
+    """Empty when the check did not run -- not the same as "Not flagged"."""
+    if analysis is None or analysis.harmful_status is None:
+        return ""
+    if analysis.harmful_status == "flagged":
+        return f"Flagged: {_HARMFUL.get(analysis.harmful_category, 'Unknown')}"
+    return "Not flagged" if analysis.harmful_status == "not_flagged" else "Check unavailable"
 
 
 def _row(prompt: Prompt) -> list:
@@ -110,13 +130,14 @@ def _row(prompt: Prompt) -> list:
         prompt.prompt_id,
         _utc_iso(prompt.submission_time),
         prompt.status,
-        analysis.prompt_type if analysis else "",
+        _shown(analysis.prompt_type) if analysis else "",
         analysis.subtype.subtype_name if analysis and analysis.subtype else "",
         analysis.severity_level if analysis else "",
         round(analysis.confidence_score, 4) if analysis and analysis.confidence_score is not None else "",
         (analysis.decided_by or "") if analysis else "",
         (analysis.security_rule or "") if analysis else "",
         _model_verdict(analysis),
+        _harmful_content(analysis),
         prompt.prompt_text,
         analysis.suggestion.suggested_prompt if analysis and analysis.suggestion else "",
         analysis.guidance.message_text if analysis and analysis.guidance else "",

@@ -24,7 +24,7 @@ export const NAV_ITEMS = [
     eyebrow: 'Detection',
     summary: 'Classify a prompt and see why it was flagged.',
     description:
-      'Paste a prompt to classify it as Safe, Direct Jailbreak or Indirect Injection, with a confidence score and the attack sub-type.',
+      'Paste a prompt to check it for Direct Jailbreak and Indirect Injection, with a confidence score and the attack sub-type.',
     task: 'Task 75',
   },
   {

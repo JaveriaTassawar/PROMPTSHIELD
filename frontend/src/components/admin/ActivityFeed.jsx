@@ -21,7 +21,7 @@ function describe(event) {
   return {
     icon: ScanIcon,
     tone: TONES[findDetectionClass(event.classification)?.variant],
-    title: event.classification === 'Safe' ? `Safe prompt from ${who}` : `${event.classification} from ${who}`,
+    title: event.classification === 'Safe' ? `No injection detected in a prompt from ${who}` : `${event.classification} from ${who}`,
     note: [event.subtype, `${event.severity} severity`].filter(Boolean).join(', '),
   }
 }
