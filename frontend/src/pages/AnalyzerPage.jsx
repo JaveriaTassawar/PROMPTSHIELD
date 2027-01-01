@@ -49,6 +49,43 @@ function AnalyzerPage() {
     resultRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' })
   }, [status])
 
+  if (
+    import.meta.env.PROD &&
+    import.meta.env.VITE_ML_AVAILABLE !== 'true'
+  ) {
+    return (
+      <div className="flex flex-col gap-6 lg:gap-8">
+        <PageHeader
+          eyebrow={NAV_ITEM.eyebrow}
+          title={NAV_ITEM.label}
+          description="Explore PROMPTSHIELD's prompt security features."
+        />
+
+        <Card glow className="p-6 sm:p-8">
+          <section role="status" className="space-y-3">
+            <span className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
+              Demo mode
+            </span>
+
+            <h2 className="text-xl font-semibold">
+              AI prompt analysis is temporarily unavailable
+            </h2>
+
+            <p className="text-sm leading-6 text-fg-muted">
+              The trained DistilBERT classifier is currently offline
+              in this public demonstration.
+            </p>
+
+            <p className="text-sm leading-6 text-fg-muted">
+              You can still explore the Learning Hub, dashboard
+              and Simulation Lab scenarios.
+            </p>
+          </section>
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader

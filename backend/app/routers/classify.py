@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.models.user import User
 from app.schemas.analysis import AnalyzeRequest, ClassifyResponse, SeverityResponse
@@ -51,6 +52,12 @@ _ERRORS = {
 
 
 def _classify(text: str) -> ClassificationResult:
+    if not get_settings().ml_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=UNAVAILABLE_DETAIL,
+        )
+
     try:
         return classify_prompt(text)
     except ClassifierUnavailable:

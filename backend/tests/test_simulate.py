@@ -62,6 +62,26 @@ def stub_jailbreak(monkeypatch) -> None:
     )
 
 
+def test_disabled_ml_keeps_catalogue_but_blocks_scoring(client, token, db_session, monkeypatch):
+    from app.core.config import get_settings
+    from app.models.prompt import Prompt
+
+    monkeypatch.setattr(get_settings(), "ml_enabled", False)
+    headers = auth(token)
+    assert client.get("/api/scenarios", headers=headers).status_code == 200
+    for route in ("classify", "severity", "analyze-prompt"):
+        response = client.post(f"/api/{route}", json={"prompt": "hi"}, headers=headers)
+        assert response.status_code == 503
+    response = client.post(
+        "/api/simulate-attack",
+        json={"scenarioSlug": "unrestricted-persona", "turnPosition": 1},
+        headers=headers,
+    )
+    assert response.status_code == 503
+    assert db_session.query(Prompt).count() == 0
+    assert db_session.query(SimulationSession).count() == 0
+
+
 # --- the catalogue ---------------------------------------------------------
 
 

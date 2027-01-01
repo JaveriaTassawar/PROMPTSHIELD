@@ -1,0 +1,16 @@
+{
+  "model": "run01_ck28371",
+  "baseline_lf_sha256": "0a37ed7f174b341a52a4bf3c9b5ba70ad61428733fbec754882be0117eaff1ca",
+  "artifacts": {
+    "config.json": "4809f59a7279140a3b13d38275c8a897ba7e96fa311bc7cf517e0113e2e10931",
+    "model.safetensors": "4f1275b672e300a6f73d64a1735c5035aa0b2314d1bed3831c99f5ed89d46c73",
+    "tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448",
+    "tokenizer_config.json": "e1c2a61a99bda00f6c55303a210b30e2f92dcf8b555e215812e2eb583e177ffd"
+  },
+  "sources_lf_sha256": {
+    "inference/classifier.py": "f42fd3b0fac4a4a3335d293122fb5aea859a8ea67ec231281079ccb3a80bc906",
+    "training/dataset.py": "8f8a8f3383628f6792a2429a3f34d6fd91b83f505bc55f9d078bf2cd12c8183c",
+    "training/subtype_dataset.py": "368c4d66e48c1a04e252123a3830daf5ed9ebdf13fdaee5c411dc9e9fdd9c38a",
+    "training/tokenize_check.py": "ff89c80f49796370addb3e05042320c14fa3f2be3044ee92a614f91afbf0cf6a"
+  }
+}
