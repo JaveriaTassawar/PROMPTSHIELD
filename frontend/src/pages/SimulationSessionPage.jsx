@@ -59,6 +59,21 @@ function SimulationSessionPage() {
     requestAnimationFrame(() => sendRef.current?.focus())
   }
 
+  const demo =
+    import.meta.env.PROD &&
+    import.meta.env.VITE_ML_AVAILABLE !== 'true'
+
+  if (demo && catalog.status === 'error') {
+    return (
+      <>
+        <Alert variant="error">
+          Scenario list could not be loaded.
+        </Alert>
+        <BackLink />
+      </>
+    )
+  }
+
   if (catalog.status === 'loading' || (session.status === 'loading' && scenario)) {
     return <PageLoading label="Loading scenario…" />
   }
@@ -67,6 +82,46 @@ function SimulationSessionPage() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader eyebrow="Simulation" title="Scenario not found" description="This training scenario doesn’t exist or couldn’t be loaded." />
+        <BackLink />
+      </div>
+    )
+  }
+
+  if (demo) {
+    const turns = Array.isArray(session.turns)
+      ? session.turns
+      : []
+    return (
+      <div className="flex flex-col gap-6">
+        <SimulationHeader scenario={scenario} />
+        <ObjectiveBanner objective={scenario.objective} />
+        <Card className="p-5 sm:p-6">
+          <p role="status">
+            Demo mode. Live AI detection, scoring and custom
+            prompt testing are temporarily unavailable.
+          </p>
+        </Card>
+        {session.status === 'error' ||
+        !Array.isArray(session.turns) ? (
+          <Alert variant="error">
+            Scenario turns could not be loaded.
+          </Alert>
+        ) : turns.length === 0 ? (
+          <p role="status">
+            No turns are available for this scenario.
+          </p>
+        ) : (
+          turns.map((turn) => (
+            <Card key={turn.position} className="p-5">
+              <p>
+                Turn {turn.position} · {turn.role}
+              </p>
+              <p className="whitespace-pre-wrap break-words">
+                {turn.content}
+              </p>
+            </Card>
+          ))
+        )}
         <BackLink />
       </div>
     )

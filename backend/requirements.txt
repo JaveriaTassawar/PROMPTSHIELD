@@ -16,3 +16,4 @@ PyJWT
 python-multipart
 httpx
 pytest
+psycopg[binary]>=3.2,<4

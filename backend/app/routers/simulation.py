@@ -51,6 +51,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.scenario import Scenario, ScenarioTurn
@@ -148,6 +149,15 @@ def simulate_attack(
     from its authored label. The label is returned alongside so the user
     can see whether the two agree.
     """
+    if not get_settings().ml_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "AI-powered simulation scoring is temporarily unavailable. "
+                "No simulation progress was recorded."
+            ),
+        )
+
     scenario = db.scalar(
         select(Scenario)
         .where(Scenario.slug == payload.scenarioSlug)

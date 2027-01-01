@@ -18,6 +18,21 @@ Rana's frontend (Task 67 onward) runs on.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
+# Apply the same CPU configuration during the staged benchmark and at runtime.
+# Local development keeps its existing environment and checkpoint location.
+_backend = Path(__file__).resolve().parents[1]
+if (_backend / "runtime_ml").is_dir():
+    os.environ.update(
+        OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", TOKENIZERS_PARALLELISM="false",
+        HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
+        PROMPTSHIELD_MODEL_PATH=str(_backend / "model_artifacts/run01_ck28371"),
+    )
+    if (_backend / "app/verified_cpu.py").is_file():
+        os.environ["PROMPTSHIELD_ML_ENABLED"] = "true"
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
