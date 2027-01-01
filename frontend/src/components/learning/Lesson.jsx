@@ -1,7 +1,7 @@
 import Card from '../Card.jsx'
 import { CheckIcon } from '../icons.jsx'
 
-const LABEL = 'font-mono text-xs tracking-widest text-cyan/90 uppercase'
+const LABEL = 'font-mono text-xs tracking-widest text-fg-muted uppercase'
 
 function Paragraphs({ items }) {
   return items.map((text) => (
@@ -26,7 +26,7 @@ function Bullets({ items }) {
 function Lesson({ lesson }) {
   const { sections, example, keyPoints } = lesson
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [font-variant-ligatures:none]">
       <Card className="flex flex-col gap-7 p-5 sm:p-7">
         {sections.map((section) => (
           <section key={section.heading}>

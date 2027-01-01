@@ -112,8 +112,8 @@ function Quiz({ questions }) {
                 <span className="min-w-0 flex-1">
                   {option}
                   {(isAnswer || isMistake) && (
-                    <span className={`mt-1 flex items-center gap-1 text-xs font-semibold ${isAnswer ? 'text-safe' : 'text-danger'}`}>
-                      {isAnswer ? <CheckIcon className="h-3.5 w-3.5" strokeWidth="2.5" /> : <XIcon className="h-3.5 w-3.5" />}
+                    <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-fg">
+                      {isAnswer ? <CheckIcon className="h-3.5 w-3.5 text-safe" strokeWidth="2.5" /> : <XIcon className="h-3.5 w-3.5 text-danger" />}
                       {isAnswer ? 'Correct answer' : 'Your answer'}
                     </span>
                   )}
