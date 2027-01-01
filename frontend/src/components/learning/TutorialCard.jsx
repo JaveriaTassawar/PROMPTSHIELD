@@ -1,12 +1,14 @@
+import { Link } from 'react-router-dom'
 import Badge from '../Badge.jsx'
 import ProgressStatus from '../ProgressStatus.jsx'
-import { CheckIcon } from '../icons.jsx'
+import { ArrowRightIcon } from '../icons.jsx'
+import CompleteButton from './CompleteButton.jsx'
 
 const ACCENT_BAR = { safe: 'bg-safe', danger: 'bg-danger', warning: 'bg-warning' }
 
-// One tutorial module. The status at the top says where the user is; the
-// button says what pressing it does, so it never reads as a status.
-function TutorialCard({ module, status, onToggle }) {
+// One tutorial module: where the user is, a link to the lesson if there is one,
+// and the button that marks it complete.
+function TutorialCard({ module, status, hasLesson, onToggle }) {
   const completed = status?.id === 'completed'
   return (
     <article
@@ -33,26 +35,17 @@ function TutorialCard({ module, status, onToggle }) {
       </div>
 
       <div className="mt-auto pt-4">
-        <button
-          type="button"
-          onClick={() => onToggle(module.id)}
-          className={`flex w-full items-center justify-center gap-2 rounded-control border px-3 py-2 text-sm font-medium transition duration-150 ease-snappy ${
-            completed
-              ? 'border-accent/50 bg-primary/15 text-fg hover:bg-primary/25'
-              : 'border-border bg-canvas/50 text-fg-muted hover:border-accent/50 hover:text-fg'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
-              completed ? 'border-accent bg-accent text-canvas' : 'border-fg-subtle'
-            }`}
+        {hasLesson && (
+          <Link
+            to={`/learning/${module.id}`}
+            className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-control bg-linear-to-r from-primary to-indigo px-3 py-2 text-sm font-semibold text-white transition duration-150 ease-snappy hover:shadow-glow"
           >
-            {completed && <CheckIcon className="h-3 w-3" strokeWidth="3" />}
-          </span>
-          {completed ? 'Mark as not complete' : 'Mark as complete'}
-          <span className="sr-only">: {module.title}</span>
-        </button>
+            Open lesson
+            <span className="sr-only">: {module.title}</span>
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
+        )}
+        <CompleteButton module={module} completed={completed} onToggle={onToggle} />
       </div>
     </article>
   )

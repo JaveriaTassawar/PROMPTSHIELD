@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).absolute().parent
 ROOT = HERE.parent
 BACKEND = ROOT if (ROOT / "build_model.py").is_file() else ROOT / "backend"
-MODEL = BACKEND / "model_artifacts/run01_ck28371"
+MODEL = BACKEND / "model_artifacts/run03"
 SOURCE = BACKEND / "runtime_ml"
 CASES = {"ordinary", "greeting", "direct", "email", "html", "urdu", "long"}
 SOURCES = {"inference/classifier.py", "training/dataset.py",
@@ -71,6 +71,8 @@ def verify():
             and set(baseline["sha256"]) == {"config.json", "model.safetensors",
                 "tokenizer.json", "tokenizer_config.json"}, "Manifest drift")
     require(set(manifest["sources_lf_sha256"]) == SOURCES, "Source list drift")
+    require(checked(BACKEND / "app/data/ordinary_words.txt", mounts).stat().st_size > 0,
+            "Missing word list for the harmful-content check")
     for folder, entries in [(MODEL, manifest["artifacts"]),
                             (SOURCE, manifest["sources_lf_sha256"])]:
         checked(folder, mounts, directory=True)

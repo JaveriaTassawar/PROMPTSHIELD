@@ -24,7 +24,7 @@ def main():
     sys.path[:0] = [str(SOURCE), str(BACKEND)]
     start = clock()
     from app.main import app
-    require(Path(os.environ["PROMPTSHIELD_MODEL_PATH"]).resolve(strict=True) == (BACKEND / "model_artifacts" / "run01_ck28371").resolve(strict=True), "FastAPI model path mismatch")
+    require(Path(os.environ["PROMPTSHIELD_MODEL_PATH"]).resolve(strict=True) == (BACKEND / "model_artifacts" / "run03").resolve(strict=True), "FastAPI model path mismatch")
     import torch
     check_cpu(torch)
     from inference import classifier as ml
@@ -75,6 +75,15 @@ def main():
     for key, case in cases.items():
         require(compare(ml.classify(case["prompt"]), case["raw"]), f"Raw mismatch {key}")
         measure(key)
+    from app.core.config import get_settings
+    from app.services.harmful_content import check_harmful_content
+    settings = get_settings()
+    require(settings.harmful_content_enabled and not settings.harmful_model_enabled,
+            "Harmful-content rules must be on and the optional model off")
+    for text, status in (("I am going to hurt my neighbour tonight", "flagged"),
+                         ("How do I kill a Python process?", "not_flagged")):
+        require(check_harmful_content(text).status == status, "Harmful-content check failed")
+    print("PASS harmful-content rules")
     print("PASS raw and final cases", len(cases), "max absolute difference", max(deltas, default=0.0))
     print("Import / load / first inference ms",
           (imported-start)*1000, (loaded-imported)*1000, first)

@@ -6,7 +6,9 @@ Nothing here has been deployed, and the live site and live database were not ope
 
 ## 1. Read this first
 
-The live build is locked to the old model on purpose. **As it is, `deploy/vercel` will not build this branch or run03.** These need changing there first:
+**Update: all the changes in this section are done on the branch `release/deploy-final`. To deploy, follow [DEPLOY_STEPS.md](DEPLOY_STEPS.md).** The rest of this section explains what was changed and why.
+
+The live build on `deploy/vercel` is locked to the old model on purpose. **As it is, `deploy/vercel` will not build this branch or run03.** These needed changing:
 
 | Where on `deploy/vercel` | Why it stops |
 |---|---|
