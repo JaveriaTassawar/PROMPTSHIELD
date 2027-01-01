@@ -9,6 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PHASE = ROOT / "phase5"
+# Read by the harmful-content rules. Without it they answer "unavailable".
+DATA_FILES = {"backend/app/data/ordinary_words.txt"}
 
 
 def copy(source, target, digest=None):
@@ -41,7 +43,7 @@ def sources(folder, extensions, output, approved):
         raise SystemExit(f"Missing sources: {folder}")
     approved.difference_update(untracked)
     for rel in sorted(selected):
-        if Path(rel).suffix not in extensions or rel.endswith("/verified_cpu.py"):
+        if (Path(rel).suffix not in extensions and rel not in DATA_FILES) or rel.endswith("/verified_cpu.py"):
             raise SystemExit(f"Review unexpected file before packaging: {rel}")
         copy(ROOT / rel, output / rel)
 
@@ -51,6 +53,9 @@ def backend(output, approved):
     sources("backend/app", {".py"}, output, approved)
     if not (dest / "app/main.py").is_file():
         raise SystemExit("Missing FastAPI entry point")
+    for name in DATA_FILES:
+        if not (output / name).is_file():
+            raise SystemExit(f"Missing data file: {name}")
     for name in ("pyproject.toml", "build_model.py", "vercel.json", ".vercelignore"):
         copy(ROOT / "backend" / name, dest / name)
     for name in ("benchmark_inference.py", "verify_model_package.py",

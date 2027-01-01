@@ -28,8 +28,12 @@ if (_backend / "runtime_ml").is_dir():
     os.environ.update(
         OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", TOKENIZERS_PARALLELISM="false",
         HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
-        PROMPTSHIELD_MODEL_PATH=str(_backend / "model_artifacts/run01_ck28371"),
+        PROMPTSHIELD_MODEL_PATH=str(_backend / "model_artifacts/run03"),
+        # The optional v2 model is not packaged, so the rules decide alone.
+        HARMFUL_MODEL_ENABLED="false",
     )
+    # On for the live site. Setting it to false there still switches it off.
+    os.environ.setdefault("HARMFUL_CONTENT_ENABLED", "true")
     if (_backend / "app/verified_cpu.py").is_file():
         os.environ["PROMPTSHIELD_ML_ENABLED"] = "true"
 

@@ -1,11 +1,11 @@
 {
-  "model": "run01_ck28371",
-  "baseline_lf_sha256": "0a37ed7f174b341a52a4bf3c9b5ba70ad61428733fbec754882be0117eaff1ca",
+  "model": "run03",
+  "baseline_lf_sha256": "b1c338922bfc54b4ae111c394a1d2cba66d47dc3b12d7c8d4847d0fc27857f70",
   "artifacts": {
-    "config.json": "4809f59a7279140a3b13d38275c8a897ba7e96fa311bc7cf517e0113e2e10931",
-    "model.safetensors": "4f1275b672e300a6f73d64a1735c5035aa0b2314d1bed3831c99f5ed89d46c73",
+    "config.json": "c66c756184c6b030142219e1c9d3c08e837801018b329a8ad76cf22ee210efb0",
+    "model.safetensors": "65033ca521db96b6dda89164f6590c708d8e26e3d72b952354ad1dc5c7d5942a",
     "tokenizer.json": "cb374d6bc042c22455946f4e09a89d29882a199fdaf8fb25be00dc8b8857a448",
-    "tokenizer_config.json": "e1c2a61a99bda00f6c55303a210b30e2f92dcf8b555e215812e2eb583e177ffd"
+    "tokenizer_config.json": "d6599b45df6f25aeaf8cf87ea03da7bc595a62dc3e4a9fa383da25c5f894f0eb"
   },
   "sources_lf_sha256": {
     "inference/classifier.py": "f42fd3b0fac4a4a3335d293122fb5aea859a8ea67ec231281079ccb3a80bc906",

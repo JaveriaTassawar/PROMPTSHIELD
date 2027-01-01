@@ -4,9 +4,9 @@ from pathlib import Path
 from http.client import HTTPSConnection
 
 ROOT = Path(__file__).resolve().parent
-MODEL = "run01_ck28371"
+MODEL = "run03"
 SIZES = {"config.json":803, "tokenizer.json":711661,
-         "tokenizer_config.json":351, "model.safetensors":267835644}
+         "tokenizer_config.json":541, "model.safetensors":267835644}
 
 def fetch(token, store):
     if not re.fullmatch("[a-z0-9]+", store) or not token.startswith("vercel_blob_rw_") or token.split("_")[3].lower() != store:

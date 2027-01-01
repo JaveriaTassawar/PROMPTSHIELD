@@ -40,6 +40,8 @@ model-storage credentials in frontend environment variables.
 |---|---|---|
 | PROMPTSHIELD_MODEL_PATH | Full ML deployment | Packaged original checkpoint directory |
 | PROMPTSHIELD_SUBTYPE_MODEL_PATH | Optional | Approved subtype checkpoint directory |
+| HARMFUL_CONTENT_ENABLED | Optional | Harmful-content rules. On in the live package unless set to false |
+| HARMFUL_MODEL_ENABLED | Not used live | Optional harmful-content model. The live package keeps it off |
 | OMP_NUM_THREADS | Benchmark | CPU thread limit |
 | MKL_NUM_THREADS | Benchmark | CPU thread limit |
 | TOKENIZERS_PARALLELISM | Benchmark | Tokenizer parallelism control |
@@ -91,11 +93,11 @@ See [the release procedure](DEPLOYMENT.md). Never pass a storage token in a CLI 
 
 ## Model integrity
 
-- Verify checkpoint files against the approved Phase 2 SHA-256 digests.
+- Verify checkpoint files against the SHA-256 digests in phase5/model-manifest.json (run03).
 - Preserve the original tokenizer and model weights.
 - Preserve classification labels and confidence calculations.
 - Verify all Phase 2 prediction reference cases.
-- Do not overwrite the original prediction baseline.
+- phase2/baseline.json holds the run03 answers. The original run01 answers are kept in phase2/baseline-run01.json.
 - Keep model artifacts outside public frontend directories.
 
 ## Deployment approval
